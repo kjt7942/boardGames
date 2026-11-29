@@ -284,3 +284,21 @@ body.s2{background:url("img/ui/page_bg.webp") center top/cover no-repeat fixed,r
   .s2-wrap.prep-layout .s2-btn .t{font-size:20px}
   .s2-wrap.prep-layout>.col2>.s2-inv{padding:8px;gap:6px;grid-auto-columns:minmax(58px,1fr)}
 }
+
+/* 세로 폰 준비 화면: 한 열 — 전장(상단) → 슬롯+넛지(밀착) → 스핀/전투시작 → 인벤토리 슬롯 */
+@media(max-width:700px) and (orientation:portrait){
+  .s2-wrap.prep-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto auto auto;gap:6px}
+  .s2-wrap.prep-layout>.col2>.s2-field{grid-column:1;grid-row:2;height:100%;min-height:0}
+  .s2-wrap.prep-layout>.col1>.s2-cab{grid-column:1;grid-row:3;width:min(100%,270px);justify-self:center;align-self:end}
+  .s2-wrap.prep-layout .s2-nudge{grid-column:1;grid-row:4;width:min(100%,270px);justify-self:center;margin-top:-14px;display:grid;grid-template-columns:19.8% 60.4% 19.8%;gap:0;align-items:center}
+  .s2-wrap.prep-layout .s2-nlab{grid-column:1;grid-row:1;min-width:0;width:100%;padding:3px 0;font-size:11px;line-height:1.1;box-sizing:border-box}
+  .s2-wrap.prep-layout .s2-nlab b{display:block}
+  .s2-wrap.prep-layout .s2-nlab .cnt{margin:0}
+  .s2-wrap.prep-layout .s2-ncols{grid-column:2;grid-row:1;width:100%;gap:3%}
+  .s2-wrap.prep-layout .s2-nc{gap:0}
+  .s2-wrap.prep-layout .s2-nb,.s2-wrap.prep-layout .s2-nb:hover{max-width:100%;min-height:0}
+  .s2-wrap.prep-layout .s2-btns{grid-column:1;grid-row:5}
+  .s2-wrap.prep-layout .s2-btns .s2-btn{min-height:64px}
+  .s2-wrap.prep-layout>.col2>.s2-inv{grid-column:1;grid-row:6}
+  .s2-wrap.prep-layout>.col2>.s2-mates,.s2-wrap.prep-layout>.col2>.s2-last{grid-column:1;grid-row:auto}
+}
