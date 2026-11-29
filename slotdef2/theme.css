@@ -268,3 +268,19 @@ body.s2{background:url("img/ui/page_bg.webp") center top/cover no-repeat fixed,r
 /* 전장 안 병사(z-index 68+)가 모달 위로 뜨지 않도록 전장을 독립 스태킹 컨텍스트로, 모달은 최상위로 */
 .s2-field{isolation:isolate}
 .s2-modal{z-index:1000}
+
+/* 준비 화면: 남는 세로 공간을 슬롯·전장·버튼·인벤토리에 나눠 쓴다 */
+@media(max-width:700px) and (orientation:portrait){
+  .s2-wrap.prep-layout{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto auto;gap:8px;align-items:stretch;align-content:stretch}
+  .s2-wrap.prep-layout>.col1>.s2-cab{align-self:end}
+  .s2-wrap.prep-layout>.col2>.s2-field{grid-row:2/4;align-self:stretch;aspect-ratio:auto;height:100%;min-height:0}
+  /* 넛지: 슬롯 바로 아래(왼쪽 열)에 붙임 — 화살표는 슬롯 3열과 같은 폭 */
+  .s2-wrap.prep-layout .s2-nudge{grid-column:1;grid-row:3;display:flex;flex-direction:column;align-items:center;gap:2px;align-self:start}
+  .s2-wrap.prep-layout .s2-ncols{width:60.4%;gap:3%}
+  .s2-wrap.prep-layout .s2-nb,.s2-wrap.prep-layout .s2-nb:hover{max-width:100%}
+  .s2-wrap.prep-layout .s2-nlab{font-size:14px;min-width:0;padding:4px 14px}
+  .s2-wrap.prep-layout .s2-btns{gap:8px}
+  .s2-wrap.prep-layout .s2-btns .s2-btn{min-height:76px}
+  .s2-wrap.prep-layout .s2-btn .t{font-size:20px}
+  .s2-wrap.prep-layout>.col2>.s2-inv{padding:8px;gap:6px;grid-auto-columns:minmax(58px,1fr)}
+}
