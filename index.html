@@ -257,6 +257,9 @@ const GAMES=[
   {path:"matgo/",cat:"화투",img:"img/th_matgo.webp",ban:"img/ban_matgo.webp",icon:"🌸",name:"맞고",sub:"Matgo · 2인 화투",color:"#e0453a",
    desc:"화투 2인 대결! 뻑·따닥·쪽·쓸에 7점이 넘으면 고 또는 스톱.",
    tags:["1인 가능 🤖","온라인 🌐","2인","화투","10분"]},
+  {path:"mafia/",cat:"추리",icon:"🕵️",name:"마피아 게임",sub:"Mafia · 한 기기 파티 게임",color:"#8e5cf0",online:false,
+   desc:"휴대폰을 돌려 비밀 역할을 확인하고, 토론과 투표로 마피아를 찾아내세요.",
+   tags:["5~20인","한 기기","추리","토론","15분"]},
 ];
 const HUBG=[
  {k:"janggi",icon:"♟️",name:"장기",np:[2]},{k:"baduk",icon:"⚫",name:"바둑",np:[2]},
@@ -290,7 +293,7 @@ $("#strip").innerHTML=GAMES.filter(g=>!FEAT.includes(g)).concat(FEAT.slice(1,4))
 const CATS=["전체","보드","카드","화투","추리"];let cat="전체";
 function grid(){
   $("#chips").innerHTML=CATS.map(c=>`<button class="${c===cat?"on":""}" data-c="${c}">${{전체:"✨",보드:"♟️",카드:"🃏",화투:"🎴",추리:"🧠"}[c]} ${c}</button>`).join("");
-  $("#grid").innerHTML=GAMES.filter(g=>cat==="전체"||g.cat===cat).map(g=>`<a class="card" href="${g.path}" style="--c:${g.color}"><div class="ci">${g.img?`<img src="${g.img}" alt="">`:g.icon}</div><div><b>${g.name}</b><p>${g.desc}</p><div class="tg"><span>${pl(g)}</span><span>🤖 혼자</span><span>🌐 온라인</span></div></div></a>`).join("");
+  $("#grid").innerHTML=GAMES.filter(g=>cat==="전체"||g.cat===cat).map(g=>`<a class="card" href="${g.path}" style="--c:${g.color}"><div class="ci">${g.img?`<img src="${g.img}" alt="">`:g.icon}</div><div><b>${g.name}</b><p>${g.desc}</p><div class="tg"><span>${pl(g)}</span>${g.online===false?"<span>👥 한 기기</span>":"<span>🤖 혼자</span><span>🌐 온라인</span>"}</div></div></a>`).join("");
 }
 grid();
 $("#chips").onclick=e=>{const b=e.target.closest("button");if(!b)return;cat=b.dataset.c;tap();grid()};
