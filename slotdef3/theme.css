@@ -345,9 +345,9 @@ body.s2.bg-game #bigmsg{display:none}
 .s2-stage .s2-inv{position:absolute;left:1.8519%;top:89.4872%;width:96.2963%;height:10.5128%;box-sizing:border-box;display:grid!important;grid-auto-flow:column;grid-auto-columns:18.3%;grid-template-columns:none;align-items:center;gap:1.5%;padding:3% 5%;overflow-x:auto;border:0;border-radius:0;background:url("img/ui3/tray.webp") center/100% 100% no-repeat}
 .s2-stage .s2-slot,.s2-stage .s2-slot.empty{background:none;border-radius:0}.s2-stage .s2-slot img{width:75%;height:75%}
 .s2-stage .battle-layout .s2-hud{top:1%}
-.s2-stage .battle-layout .col1{position:absolute;inset:9% 0 0;display:block}
-.s2-stage .s2-field.battle{height:65%;width:100%;aspect-ratio:auto;border:0;border-radius:0;background:url("img/bg_field_phone.webp") center/cover no-repeat;--gy:60%}
-.s2-stage .battle-layout .s2-row2{margin:2cqw;gap:2cqw}
+.s2-stage .battle-layout .col1{position:absolute;inset:8.547% 0 8.12%;display:block}
+.s2-stage .s2-field.battle{height:100%;width:100%;aspect-ratio:auto;border:0;border-radius:0;background:url("img/bg_field_phone.webp") center/cover no-repeat;--gy:60%}
+.s2-stage .battle-layout .s2-row2{position:absolute;left:2cqw;right:2cqw;bottom:1cqw;z-index:200;margin:0;gap:2cqw}
 .s2-stage .s2-row2 .s2-btn.sm{min-height:12cqw;font-size:3.5cqw}
 .s2-stage .s2-modal{position:absolute;inset:0;z-index:1000;align-items:center}
 .s2-stage .s2-sheet{width:94%;max-height:90%;box-sizing:border-box;border-radius:3cqw;padding:3cqw;font-size:3.2cqw}
