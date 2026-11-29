@@ -8,7 +8,7 @@ body.s2{background:radial-gradient(circle at 50% 0%,#4a2a55 0%,#241432 52%,#0d09
 .s2-hud img{width:24px;height:24px;flex:none;image-rendering:pixelated}
 .s2-hud .tm{color:#ffd8a0}
 .s2-hud .lv{color:#ff9b9b}
-.s2-cab{position:relative;aspect-ratio:960/1000;width:min(100%,400px);margin:0 auto;background:url("img/ui/cabinet.webp") center/100% 100% no-repeat,linear-gradient(160deg,#5a3320,#2a1620);border-radius:0;border:0;--cwx:19.8%;--cwy:29%;--cww:60.4%;--cwh:49%}
+.s2-cab{position:relative;aspect-ratio:960/1000;width:min(100%,400px);margin:0 auto;background:url("img/ui/cabinet.webp") center/100% 100% no-repeat;border-radius:0;border:0;--cwx:19.8%;--cwy:29%;--cww:60.4%;--cwh:49%}
 .s2-grid{position:absolute;left:var(--cwx);top:var(--cwy);width:var(--cww);height:var(--cwh);display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:3%}
 .s2-cell{position:relative;background:url("img/ui/cell.webp") center/100% 100% no-repeat,#e9d9b0;border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .s2-cell img{width:78%;height:78%;object-fit:contain;image-rendering:pixelated}
@@ -19,8 +19,10 @@ body.s2{background:radial-gradient(circle at 50% 0%,#4a2a55 0%,#241432 52%,#0d09
 @keyframes reel{0%{transform:translateY(-28%)}100%{transform:translateY(28%)}}
 .s2-cell.land{animation:land .26s cubic-bezier(.2,1.6,.4,1)}
 @keyframes land{0%{transform:scale(.8)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
-.s2-lever{position:absolute;right:-1%;top:33%;width:13%;aspect-ratio:200/420;border:0;padding:0;background:url("img/ui/lever.webp") 0 0/200% 100% no-repeat;cursor:pointer}
-.s2-lever.pull{background-position:100% 0}
+.s2-lever{position:absolute;right:-3%;top:30%;width:11%;aspect-ratio:1/2.3;border:0;padding:0;background:none;cursor:pointer}
+.s2-lever::before{content:"";position:absolute;left:40%;bottom:4%;width:20%;height:72%;background:linear-gradient(90deg,#8a6a1c,#ffd24d,#8a6a1c);border-radius:6px;box-shadow:0 0 0 2px #3a2200}
+.s2-lever::after{content:"";position:absolute;left:8%;top:0;width:84%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff9d9d,#c01818 70%);box-shadow:0 3px 0 #6a0d0d;transition:top .15s}
+.s2-lever.pull::after{top:34%}
 .s2-lever:disabled{opacity:.5}
 .s2-ngrow{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 8%}
 .s2-ngrow button{min-height:44px;background:#2d1a44;border:2px solid #9a6cff;border-radius:10px;color:#fff;font-size:18px;font-weight:800}
@@ -28,11 +30,12 @@ body.s2{background:radial-gradient(circle at 50% 0%,#4a2a55 0%,#241432 52%,#0d09
 .s2-btn{min-height:56px;border:0;border-radius:12px;color:#fff;font-weight:900;font-size:15px;line-height:1.2;padding:4px 6px;text-shadow:0 2px 0 #0008;background-size:100% 100%;background-repeat:no-repeat;background-position:center}
 .s2-btn small{display:block;font-size:12px;font-weight:700;opacity:.92}
 .s2-btn:disabled{filter:grayscale(.7) brightness(.7);opacity:.7}
-.s2-btn.gold{color:#3a2200;text-shadow:none;background-image:url("img/ui/btn_gold.webp"),linear-gradient(#ffd96b,#e29b1d)}
-.s2-btn.purple{background-image:url("img/ui/btn_purple.webp"),linear-gradient(#8a5cf0,#4d2b9b)}
-.s2-btn.red{background-image:url("img/ui/btn_red.webp"),linear-gradient(#e24b4b,#8d1a1a)}
-.s2-btn.green{background-image:url("img/ui/btn_green.webp"),linear-gradient(#4cc26a,#1f7a38)}
-.s2-btn.dark{background-image:url("img/ui/btn_dark.webp"),linear-gradient(#5a4358,#2c1d2c)}
+.s2-btn{border:2px solid #f6c453;box-shadow:inset 0 2px 0 #fff4,0 3px 0 #0007}
+.s2-btn.gold{color:#3a2200;text-shadow:none;background:linear-gradient(#ffe08a,#e29b1d)}
+.s2-btn.purple{background:linear-gradient(#9a6cff,#4d2b9b)}
+.s2-btn.red{background:linear-gradient(#f05a5a,#8d1a1a)}
+.s2-btn.green{background:linear-gradient(#58d27a,#1f7a38)}
+.s2-btn.dark{background:linear-gradient(#6a5068,#2c1d2c);border-color:#a98a52}
 .s2-btn.sm{min-height:44px;font-size:14px;padding:2px 10px}
 .s2-field{position:relative;width:100%;aspect-ratio:3/2;overflow:hidden;border-radius:14px;border:3px solid #c9993a;background:url("img/bg_field_phone.webp") center bottom/cover no-repeat,linear-gradient(#e9885a,#4b7a3a);touch-action:none;--gy:68%;--gh:30%}
 .s2-field.prep,.s2-field.battle{aspect-ratio:3/2}
