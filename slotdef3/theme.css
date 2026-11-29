@@ -350,7 +350,7 @@ body.s2.bg-game #bigmsg{display:none}
 .s2-stage .battle-layout .s2-row2{position:absolute;left:2cqw;right:2cqw;bottom:1cqw;z-index:200;margin:0;gap:2cqw}
 .s2-stage .s2-row2 .s2-btn.sm{min-height:12cqw;font-size:3.5cqw}
 .s2-stage .s2-modal{position:absolute;inset:0;z-index:1000;align-items:center}
-.s2-stage .s2-sheet{width:94%;max-height:90%;box-sizing:border-box;border-radius:3cqw;padding:3cqw;font-size:3.2cqw}
+.s2-stage .s2-sheet{width:94%;max-height:90%;box-sizing:border-box;border-radius:3cqw;padding:3cqw;font-size:3.2cqw;background:linear-gradient(#3b2140,#1f1125)!important}
 .s2-stage .s2-sheet h3{font-size:4.5cqw}.s2-stage .s2-sheet .dim{font-size:3cqw}
 .s2-stage .s2-card{padding:1.5cqw;min-height:24cqw}.s2-stage .s2-card b{font-size:3.5cqw}.s2-stage .s2-card span{font-size:2.8cqw}.s2-stage .s2-card img{width:12cqw;height:12cqw}
 .s2-stage button:focus-visible{outline:3px solid #fff4a0;outline-offset:-3px}
@@ -373,3 +373,13 @@ body.s2 .s2-stage{position:fixed!important;top:58px;left:50%;transform:translate
 .s2-stage .s2-lever,.s2-stage .s2-lever:hover{left:87.5%}
 .s2-stage .s2-field.prep .s3-flag{left:.9259%}
 .s2-stage .s2-grid{gap:.65cqw;background:#352219}
+
+/* Modal fixes: no stretched wood frame behind content, cards keep text inside */
+.s2-stage .s3-result{text-align:left}
+.s2-stage .s3-result p{margin:1cqw 0 3cqw;font-size:3.4cqw}
+.s2-stage .s2-cards{gap:2cqw}
+.s2-stage button.s2-card{min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:1cqw;padding:2cqw 2.4cqw 2.6cqw;background:linear-gradient(#f2e2b8,#d9bf86)!important;border-radius:2.4cqw;overflow:hidden;min-width:0}
+.s2-stage .s2-card b{font-size:3.4cqw;line-height:1.2;word-break:keep-all}
+.s2-stage .s2-card span{font-size:2.6cqw;line-height:1.3;margin:0;word-break:keep-all;overflow-wrap:anywhere}
+.s2-stage .s2-card img{width:10cqw;height:10cqw}
+.s2-stage .s2-cards.five{grid-template-columns:repeat(2,1fr)}
