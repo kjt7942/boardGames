@@ -284,13 +284,13 @@
           if (u.rng <= 1500) { let ne = null, nd = 1e9; for (const e of E) if (e.alive && e.x > u.x && e.x - u.x < nd) { nd = e.x - u.x; ne = e; } if (ne && u.x < 9500) u.x += Math.min(40, nd - u.rng + 50 > 0 ? nd - u.rng + 50 : 0); }
           continue;
         }
-        u.hits++; let dm = dmgOf(u.atk, tg.def); if (u.tr.indexOf("crit") >= 0 && u.hits % 4 === 0) dm *= 2;
+        u.hits++; let dm = dmgOf(u.atk, tg.def), crit = 0; if (u.tr.indexOf("crit") >= 0 && u.hits % 4 === 0) { dm *= 2; crit = 1; }
         const aoe = u.tr.indexOf("splash") >= 0 ? (u.tr.filter(x => x === "splash").length > 1 ? 1100 : 700) : 0, hit = [tg];
         if (aoe) { for (const e of E) if (e.alive && e !== tg && Math.abs(e.x - tg.x) <= aoe) hit.push(e); }
         else if (u.tr.indexOf("pierce") >= 0) { let nx = null, nd = 1e9; for (const e of E) if (e.alive && e !== tg && e.x > tg.x && e.x - tg.x < 1600 && e.x - tg.x < nd) { nd = e.x - tg.x; nx = e; } if (nx) hit.push(nx); }
         hit.forEach((e, k) => {
           const d = k === 0 ? dm : Math.max(1, Math.round(dm * 6 / 10)); e.hp -= d;
-          if (k === 0) ev.push([1, u.id, e.i, d, aoe ? 1 : 0]); else ev.push([9, e.i, d]);
+          if (k === 0) ev.push([1, u.id, e.i, d, aoe ? 1 : 0, crit]); else ev.push([9, e.i, d]);
           if (e.hp <= 0 && e.alive) { e.alive = 0; kills++; ev.push([3, e.i, d]); }
         });
         u.cd = u.spd;

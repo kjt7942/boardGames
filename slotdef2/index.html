@@ -104,7 +104,7 @@ function hud(S,P,battle){
   return `<div class="s2-hud"><div class="c"><img src="img/ui/ic_gold.webp" alt="">${P.gold}</div><div class="c"><img src="img/ui/ic_gem.webp" alt="">${P.gem}</div><div class="c lv"><img src="img/ui/ic_heart.webp" alt="">${S.lives}</div><div class="c">⚔️ ${w}/${E.WAVES_N}</div><div class="c tm" id="s2Timer">${battle?"전투":""}</div></div>`;
 }
 function fieldUnitHtml(u,mine,selId){
-  return `<div class="s2-u ${mine?"mine":"mate"}${selId===u.id?" sel":""}" data-u="${u.id}" style="left:${u.x/100}%;top:calc(var(--gy) + ${u.y*10}% + ${((u.p||0)*2)}%)">${unitImg(u)}<span class="lvb">${u.lv}</span></div>`;
+  return `<div class="s2-u ${mine?"mine":"mate"}${selId===u.id?" sel":""}" data-u="${u.id}" style="left:${u.x/100}%;top:calc(var(--gy) + ${u.y*10}% + ${((u.p||0)*2)}%);z-index:${68+u.y*10+(u.p||0)*2}"><div class="bd" style="--dl:${(u.id%7)*-.13}s">${unitImg(u)}</div><span class="lvb">${u.lv}</span></div>`;
 }
 function draw(){
   if(!base||phase==="battle")return;
@@ -235,7 +235,7 @@ function playNext(){
   app.innerHTML=`<div class="s2-wrap">${hud(q.pre,q.pre.P[me],true)}<div class="col1" style="grid-column:1/3"><div class="s2-field battle" id="s2Field"><div class="s2-prog"><b id="s2Prog"></b></div><div class="s2-castle"></div><div class="s2-gate"></div><div class="s2-ban">${ban}</div></div>
    <div class="s2-row2" style="grid-template-columns:1fr 1fr 1fr"><button class="s2-btn dark sm" id="s2Spd">⏩ x${speed}</button><button class="s2-btn dark sm" id="s2Skip">⏭ 건너뛰기</button><span class="s2-last" style="align-self:center">생명 ${q.pre.lives}</span></div></div></div>`;
   const field=app.querySelector("#s2Field"),ue={},ee={},U={};
-  res.units.forEach(u=>{U[u.id]=u;const d=document.createElement("div");d.className="s2-u "+(u.p===me?"mine":"mate");d.style.left=(u.x/100)+"%";d.style.top=`calc(var(--gy) + ${u.y*10}% + ${(u.p*2)}%)`;d.innerHTML=unitImg(u)+`<i class="hp"><b></b></i>`;field.appendChild(d);ue[u.id]=d});
+  res.units.forEach(u=>{U[u.id]=u;const d=document.createElement("div");d.className="s2-u "+(u.p===me?"mine":"mate");d.style.left=(u.x/100)+"%";d.style.top=`calc(var(--gy) + ${u.y*10}% + ${(u.p*2)}%)`;d.style.zIndex=68+u.y*10+u.p*2;d._x=u.x;d.innerHTML=`<div class="bd" style="--dl:${(u.id%7)*-.13}s">${unitImg(u)}</div><i class="hp"><b></b></i>`;field.appendChild(d);ue[u.id]=d});
   let f=0;const total=fr.length;snd("wave_start",1);
   const finish=()=>{clearInterval(animT);animT=null;afterBattle(q,res)};
   if(queue.length>0||!total){setTimeout(finish,50);return}
@@ -243,11 +243,11 @@ function playNext(){
   const tick=()=>{
     if(f>=total){finish();return}
     const fm=fr[f++];
-    fm.u.forEach(([id,hp,al,x])=>{const d=ue[id];if(!d)return;d.classList.toggle("dead",!al);if(x!=null)d.style.left=(x/100)+"%";const b=d.querySelector(".hp b");if(b)b.style.width=Math.round(hp*100/U[id].mhp)+"%"});
+    fm.u.forEach(([id,hp,al,x])=>{const d=ue[id];if(!d)return;d.classList.toggle("dead",!al);if(x!=null){d.classList.toggle("walk",al&&Math.abs(x-d._x)>5);d._x=x;d.style.left=(x/100)+"%"}const b=d.querySelector(".hp b");if(b)b.style.width=Math.round(hp*100/U[id].mhp)+"%"});
     const seen={};
-    fm.e.forEach(([i,id,x,hp,mhp])=>{seen[i]=1;let d=ee[i];if(!d){d=document.createElement("div");d.className="s2-e"+(id==="b1"||id==="j1"?" boss big":id==="e8"?" big":"");d.style.top=`calc(var(--gy) + ${(i%3)*10}% + 1%)`;d.innerHTML=enemyImg(id)+`<i class="hp"><b></b></i>`;field.appendChild(d);ee[i]=d}
-      d.style.left=Math.min(98,x/100)+"%";d.querySelector(".hp b").style.width=Math.round(hp*100/mhp)+"%"});
-    Object.keys(ee).forEach(k=>{if(!seen[k]){ee[k].remove();delete ee[k]}});
+    fm.e.forEach(([i,id,x,hp,mhp])=>{seen[i]=1;let d=ee[i];if(!d){d=document.createElement("div");d.className="s2-e spawn"+(id==="b1"||id==="j1"?" boss big":id==="e8"?" big":"");d.style.top=`calc(var(--gy) + ${(i%3)*10}% + 1%)`;d.style.zIndex=69+(i%3)*10;d._x=x;d.style.setProperty("--dl",(i%5)*-.17+"s");d.innerHTML=`<div class="bd">${enemyImg(id)}</div><i class="hp"><b></b></i>`;field.appendChild(d);ee[i]=d}
+      if(!d._dy){d.classList.toggle("walk",Math.abs(x-d._x)>5);d._x=x;d.style.left=Math.min(98,x/100)+"%";d.querySelector(".hp b").style.width=Math.round(hp*100/mhp)+"%"}});
+    Object.keys(ee).forEach(k=>{if(!seen[k]&&!ee[k]._dy){ee[k].remove();delete ee[k]}});
     fm.ev.forEach(e=>doFx(field,U,ue,ee,e));
     if(bar)bar.style.width=Math.min(100,Math.round(f*100/total))+"%";
   };
@@ -258,7 +258,7 @@ function playNext(){
 let fxN=0;
 function posOf(field,el){return el?{x:parseFloat(el.style.left)||0,y:(()=>{const r=field.getBoundingClientRect(),e=el.getBoundingClientRect();return Math.max(0,(e.top+e.height*.45-r.top)/r.height*100)})()}:null}
 function addFx(field,cls,p,o={}){
-  if(!p||fxN>60)return;fxN++;const d=document.createElement("div");d.className="fx "+cls;d.style.left=p.x+"%";d.style.top=p.y+"%";if(o.size)d.style.setProperty("--s",o.size+"px");
+  if(!p||fxN>60)return;fxN++;const d=document.createElement("div");d.className="fx "+cls;d.style.left=p.x+"%";d.style.top=p.y+"%";if(o.size)d.style.setProperty("--s",o.size+"px");if(o.flip)d.style.transform="translate(-50%,-50%) scaleX(-1)";
   field.appendChild(d);setTimeout(()=>{d.remove();fxN--},o.life||420);
 }
 function dmgNum(field,p,n,cls){
@@ -273,26 +273,32 @@ function proj(field,a,b,kind,done){
   field.appendChild(d);requestAnimationFrame(()=>{d.style.left=b.x+"%";d.style.top=b.y+"%"});
   setTimeout(()=>{d.remove();fxN--;done&&done()},230);
 }
-function doFx(field,U,ue,ee,[k,i,j,dmg,aoe]){
-  const unitEl=x=>ue[x],enEl=x=>ee[x],flash=(el,c)=>{if(el){el.classList.add(c);setTimeout(()=>el&&el.classList.remove(c),140)}};
+const play=(el,c,ms)=>{if(!el)return;el.classList.remove(c);void el.offsetWidth;el.classList.add(c);setTimeout(()=>el&&el.classList.remove(c),ms||240)};
+function doFx(field,U,ue,ee,[k,i,j,dmg,aoe,crit]){
+  const unitEl=x=>ue[x],enEl=x=>ee[x];
   if(k===1){
     const u=U[i],a=posOf(field,unitEl(i)),b=posOf(field,enEl(j));if(!a||!b)return;
-    const ranged=u.cls==="bw"||u.cls==="st"||(u.cls==="sp"&&u.evo==="b"),mage=u.cls==="st"||u.cls==="pr";
+    const ranged=u.cls==="bw"||u.cls==="st"||(u.cls==="sp"&&u.evo==="b"),mage=u.cls==="st"||u.cls==="pr",fire=u.cls==="st"&&u.evo==="a";
     const impact=()=>{
-      if(aoe){addFx(field,"fire_burst",b,{size:90});addFx(field,"shock_ring",b,{size:96});snd("fire_boom",.9);if(u.cls==="pr")shake(field,false)}
-      else{addFx(field,"hit_spark",b,{size:50});if(!ranged)addFx(field,"slash",b,{size:64});snd(ranged?"arrow":"melee_hit",.8,.94+Math.random()*.12)}
-      if(dmg)dmgNum(field,b,dmg,dmg>=u.lv*30+30?"big":"");flash(enEl(j),"hit");
+      if(aoe){addFx(field,fire?"fire_burst":"magic_burst",b,{size:fire?96:88});addFx(field,"shock_ring",b,{size:100});snd("fire_boom",.9);if(u.cls==="pr"){addFx(field,"sparkle",b,{size:40});shake(field,false)}}
+      else{addFx(field,"hit_spark",b,{size:crit?70:50});if(!ranged)addFx(field,"slash",b,{size:crit?96:64,flip:u.cls==="hs"});snd(ranged?"arrow":"melee_hit",.8,.94+Math.random()*.12)}
+      if(crit){addFx(field,"shock_ring",b,{size:84});shake(field,false)}
+      if(dmg)dmgNum(field,b,crit?"💥"+dmg:dmg,crit||dmg>=u.lv*30+30?"big":"");
+      const t=enEl(j);play(t,"hurt",220);if(t){t.classList.add("hit");setTimeout(()=>t&&t.classList.remove("hit"),140)}
     };
-    flash(unitEl(i),"act");
-    if(ranged||mage){snd(mage?"fire_cast":"arrow",.6,.95+Math.random()*.1);proj(field,a,b,mage?"magic_orb":"arrow",impact)}else impact();
+    const el=unitEl(i);if(el){el.classList.add("act");setTimeout(()=>el.classList.remove("act"),140)}
+    if(ranged||mage){play(el,"cast",260);snd(mage?"fire_cast":"arrow",.6,.95+Math.random()*.1);proj(field,a,b,mage?"magic_orb":"arrow",impact)}
+    else{play(el,"atk",240);if(u.cls==="hs"){addFx(field,"death_puff",{x:a.x-2,y:a.y+4},{size:34,life:360})}setTimeout(impact,110)}
   }else if(k===2){
-    const b=posOf(field,unitEl(j)),a=enEl(i);if(!b)return;addFx(field,"hit_spark",b,{size:40});dmgNum(field,b,dmg,"foe");snd("enemy_hit",.55,.9+Math.random()*.2);flash(a,"act");flash(unitEl(j),"hit");
+    const b=posOf(field,unitEl(j)),a=enEl(i);if(!b)return;
+    play(a,"atk",240);setTimeout(()=>{addFx(field,"hit_spark",b,{size:40});dmgNum(field,b,dmg,"foe");snd("enemy_hit",.55,.9+Math.random()*.2);const t=unitEl(j);play(t,"hurt",220);if(t){t.classList.add("hit");setTimeout(()=>t&&t.classList.remove("hit"),140)}},100);
   }else if(k===3){
     const el=enEl(i),p=posOf(field,el);if(!p)return;const big=el.classList.contains("boss");
+    el._dy=1;el.classList.remove("walk");el.classList.add("dying");setTimeout(()=>{el.remove();if(ee[i]===el)delete ee[i]},520);
     addFx(field,"death_puff",p,{size:big?140:70,life:520});addFx(field,"sparkle",p,{size:30});snd(big?"enemy_die_big":"enemy_die",big?1:.7,.9+Math.random()*.2);if(big){addFx(field,"shock_ring",p,{size:180,life:520});shake(field,true)}
-  }else if(k===4){const p=posOf(field,unitEl(i));if(p){addFx(field,"death_puff",p,{size:60});snd("unit_die",.7)}}
-  else if(k===5){snd("base_hit",1);shake(field,true);const v=document.createElement("div");v.className="vig";field.appendChild(v);setTimeout(()=>v.remove(),500);dmgNum(field,{x:8,y:60},"-"+(dmg>=99?"!":dmg),"base")}
-  else if(k===6){const p=posOf(field,unitEl(j));if(p){addFx(field,"heal",p,{size:56,life:520});dmgNum(field,p,"+"+dmg,"heal");snd("heal",.5)}}
+  }else if(k===4){const el=unitEl(i),p=posOf(field,el);if(el){el.classList.remove("walk");el.classList.add("dying")}if(p){addFx(field,"death_puff",p,{size:60});snd("unit_die",.7)}}
+  else if(k===5){const el=enEl(i);if(el){el._dy=1;el.classList.add("dying");setTimeout(()=>{el.remove();if(ee[i]===el)delete ee[i]},520)}snd("base_hit",1);shake(field,true);const v=document.createElement("div");v.className="vig";field.appendChild(v);setTimeout(()=>v.remove(),500);dmgNum(field,{x:8,y:60},"-"+(dmg>=99?"!":dmg),"base")}
+  else if(k===6){const p=posOf(field,unitEl(j));if(p){play(unitEl(i),"cast",260);addFx(field,"heal",p,{size:56,life:520});dmgNum(field,p,"+"+dmg,"heal");snd("heal",.5)}}
   else if(k===9){const p=posOf(field,enEl(i));if(p)dmgNum(field,p,dmg,"aoe")}
 }
 function afterBattle(q,res){
