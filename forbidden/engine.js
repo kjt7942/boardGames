@@ -49,7 +49,7 @@
 
   function setup(np, seed, level) {
     if (np < 1 || np > 4) throw new Error("np");
-    const S = { np, rs: seed >>> 0, level: Math.max(1, Math.min(4, level || 1)), evq: [], pending: [], over: null, stage: "actions", n: 0, acts: 3, turn: 0, engHalf: false, flown: false, got: [false, false, false, false], turns: 1 };
+    const S = { np, rs: seed >>> 0, level: Math.max(1, Math.min(4, level || 1)), easy: level === 0, evq: [], pending: [], over: null, stage: "actions", n: 0, acts: 3, turn: 0, engHalf: false, flown: false, got: [false, false, false, false], turns: 1 };
     const ids = shuffle(S, Object.keys(TILES));
     S.slots = ids.map(id => ({ id, st: 0 }));
     const roles = shuffle(S, ROLE_IDS).slice(0, np);
@@ -144,7 +144,7 @@
     if (!S.tdeck.length) return;
     const c = S.tdeck.pop();
     if (c === "water") {
-      S.level++; S.tdisc.push(c);
+      S.level++; if (!S.easy) S.tdisc.push(c);
       S.fdeck = S.fdeck.concat(shuffle(S, S.fdisc)); S.fdisc = [];
       ev(S, { k: "water", level: S.level });
     } else { S.hands[p].push(c); ev(S, { k: "draw", p, c }); }
@@ -259,8 +259,172 @@
 
   /** 지금 이 플레이어가 할 수 있는 일이 있는지 (UI 도우미) */
   function waitingOn(S) { return S.pending.length ? S.pending[0].p : S.turn; }
+
+  // ── 컴퓨터 플레이어 (솔로 모드): 지금 이 플레이어(p)가 해야 할 행동 하나를 돌려줍니다 ──
+  const slotOfId = (S, id) => S.slots.findIndex(s => s.id === id);
+  function distMap(S, p, from) { // from 에서 p 가 걸어서 닿는 거리 (살아있는 타일만)
+    const d = {}; d[from] = 0; const q = [from];
+    while (q.length) { const x = q.shift(); for (const n of reach(S, p, x)) if (d[n] === undefined) { d[n] = d[x] + 1; q.push(n); } }
+    return d;
+  }
+  const cnt = (S, p, tr) => S.hands[p].filter(c => c === tr).length;
+  function critical(S, i) { // 잃으면 안 되는 타일인가
+    const id = S.slots[i].id;
+    if (id === "fools_landing") return true;
+    const tr = TILE_TR[id]; if (tr === undefined) return false;
+    return !S.got[TREASURES.indexOf(tr)];
+  }
+  function urgent(S, i) { // 지금 당장 지켜야 하는 타일 (바보의 착륙지, 짝 타일이 이미 위험한 보물 타일)
+    const id = S.slots[i].id;
+    if (id === "fools_landing") return true;
+    const tr = TILE_TR[id]; if (tr === undefined || S.got[TREASURES.indexOf(tr)]) return false;
+    return true;
+  }
+  function bot(S, p) {
+    if (S.over) return null;
+    const head = S.pending[0], pw = S.pawns[p], hand = S.hands[p], A = o => Object.assign({ p }, o);
+    const allGot = S.got.every(Boolean), fl = slotOfId(S, "fools_landing");
+    const flooded = () => S.slots.map((s, i) => s.st === 1 ? i : -1).filter(i => i >= 0);
+    const sandSave = () => { // 모래주머니로 지킬 타일
+      if (!hand.includes("sand")) return null;
+      const f = flooded().filter(i => critical(S, i) || S.pawns.some(w => w.at === i));
+      f.sort((a, b) => (critical(S, b) - critical(S, a)));
+      return f.length ? f[0] : null;
+    };
+    if (head && head.t === "swim") {
+      if (head.p !== p) return null;
+      const goal = allGot ? fl : S.pawns.findIndex((w, q) => q !== p && S.slots[w.at].st < 2) >= 0 ? S.pawns.find((w, q) => q !== p && S.slots[w.at].st < 2).at : fl;
+      const d = S.slots[goal].st < 2 ? distMapStatic(goal) : null;
+      function distMapStatic(g) { const m = {}; m[g] = 0; const qq = [g]; while (qq.length) { const x = qq.shift(); for (const n of orth(x)) if (m[n] === undefined) { m[n] = m[x] + 1; qq.push(n); } } return m; }
+      const opts = reach(S, p, pw.at).filter(i => live(S, i));
+      if (!opts.length) return null;
+      opts.sort((a, b) => (S.slots[a].st - S.slots[b].st) * 3 + ((d ? d[a] : 0) - (d ? d[b] : 0)));
+      return A({ t: "swim", to: opts[0] });
+    }
+    if (head && head.t === "discard") {
+      if (head.p !== p) return null;
+      const sv = sandSave(); if (sv !== null) return A({ t: "sand", at: sv });
+      // 쓸모없는 카드부터 버림: 이미 얻은 보물 > 가장 적은 보물 > 모래주머니 > 헬리콥터
+      const score = c => {
+        if (c === "heli") return 100; if (c === "sand") return 60;
+        const k = TREASURES.indexOf(c); if (S.got[k]) return 0;
+        const mine = cnt(S, p, c), others = Math.max(0, ...S.pawns.map((_, q) => q === p ? 0 : cnt(S, q, c)));
+        return 10 + mine * 5 + others;
+      };
+      const c = hand.slice().sort((a, b) => score(a) - score(b))[0];
+      return A({ t: "discard", card: c });
+    }
+    if (S.stage !== "actions" || S.turn !== p) return null;
+    // 1) 이길 수 있으면 탈출
+    if (hand.includes("heli") && allGot && S.pawns.every(w => w.at === fl)) {
+      const to = S.slots.findIndex((s, i) => s.st < 2 && i !== fl);
+      return A({ t: "heli", card: "heli", who: S.pawns.map((_, q) => q), to });
+    }
+    // 2) 위험한 침수 타일은 모래주머니로
+    const sv = sandSave(); if (sv !== null && critical(S, sv)) return A({ t: "sand", at: sv });
+    if (S.acts < 1 && !(pw.role === "engineer" && S.engHalf)) return A({ t: "end" });
+    // 3) 보물 획득
+    if (S.acts >= 1 && canCapture(S, p) >= 0) return A({ t: "capture" });
+    // 4) 카드 건네기: 같은 보물을 더 많이 가진 동료에게 몰아주기
+    if (S.acts >= 1) {
+      let best = null;
+      for (const q of giveTargets(S, p)) for (const tr of TREASURES) {
+        if (S.got[TREASURES.indexOf(tr)] || !hand.includes(tr)) continue;
+        const gain = cnt(S, q, tr) - cnt(S, p, tr);
+        if (gain > 0 || (gain === 0 && cnt(S, q, tr) >= 2 && q < p && false)) { if (!best || gain > best.gain) best = { q, tr, gain }; }
+      }
+      if (best) return A({ t: "give", to: best.q, card: best.tr });
+    }
+    // 5) 위험한 타일 보수
+    const sh = shoreTargets(S, p);
+    const crit = sh.filter(i => critical(S, i));
+    const urg = sh.filter(i => urgent(S, i));
+    if (urg.length && (S.acts >= 1 || S.engHalf)) return A({ t: "shore", at: urg[0] });
+    // 6) 목표 정하기
+    let goal = null;
+    const dmine = distMap(S, p, pw.at);
+    const rescue = () => { // 침수된 중요 타일 중 내가 가장 가까운 곳
+      const dms = S.pawns.map((_, q) => q === p ? dmine : distMap(S, q, S.pawns[q].at));
+      let pick = null;
+      for (const i of flooded()) {
+        if (!urgent(S, i)) continue;
+        let own = -1, bd = 99; dms.forEach((m, q) => { if (m[i] !== undefined && m[i] < bd) { bd = m[i]; own = q; } });
+        if (own === p && (pick === null || bd < pick.d)) pick = { i, d: bd };
+      }
+      return pick ? pick.i : null;
+    };
+    const mineMax = Math.max(0, ...TREASURES.map((tr, k) => S.got[k] ? 0 : cnt(S, p, tr)));
+    const gather = () => { // 보물 카드를 한 사람에게 모으고, 모은 사람이 보물 타일로 가기
+      let bestK = -1, bestT = 1;
+      TREASURES.forEach((tr, k) => {
+        if (S.got[k]) return;
+        if (!TR_TILES[tr].some(id => live(S, slotOfId(S, id)))) return;
+        const T = S.hands.reduce((n, h) => n + h.filter(c => c === tr).length, 0);
+        const sc = T + (S.hands.some((h, q) => cnt(S, q, tr) >= 4) ? 100 : 0);
+        if (T > 1 && sc > bestT) { bestT = sc; bestK = k; }
+      });
+      if (bestK < 0) return null;
+      const tr = TREASURES[bestK], cs = S.hands.map((_, q) => cnt(S, q, tr));
+      const col = cs.indexOf(Math.max(...cs));
+      if (p === col) {
+        if (cs[p] < 4) return null;
+        const tiles = TR_TILES[tr].map(id => slotOfId(S, id)).filter(i => live(S, i) && dmine[i] !== undefined);
+        return tiles.sort((x, y) => dmine[x] - dmine[y])[0] ?? null;
+      }
+      return cs[p] > 0 ? S.pawns[col].at : null;
+    };
+    if (allGot) goal = fl;
+    else if (mineMax < 4 && rescue() !== null) goal = rescue();
+    else goal = gather();
+    // 같은 타일의 동료(보물 4장 보유)를 헬리콥터로 보물 타일까지 태워 주기
+    if (hand.includes("heli") && !allGot) {
+      const teamHeli0 = S.hands.reduce((n, h) => n + h.filter(c => c === "heli").length, 0);
+      if (teamHeli0 >= 2) for (let k = 0; k < 4; k++) {
+        if (S.got[k]) continue; const tr = TREASURES[k];
+        const col = S.pawns.findIndex((w, q) => w.at === pw.at && cnt(S, q, tr) >= 4);
+        if (col < 0) continue;
+        const dc = distMap(S, col, pw.at);
+        const tiles = TR_TILES[tr].map(id => slotOfId(S, id)).filter(i => live(S, i) && i !== pw.at);
+        if (tiles.length && !tiles.some(i => dc[i] !== undefined && dc[i] < 4) && !TR_TILES[tr].some(id => slotOfId(S, id) === pw.at))
+          return A({ t: "heli", card: "heli", who: S.pawns.map((w, q) => w.at === pw.at ? q : -1).filter(q => q >= 0), to: tiles[0] });
+      }
+    }
+    // 헬리콥터는 행동을 쓰지 않으니, 멀리 있으면 날아서 이동 (마지막 한 장은 탈출용으로 남김)
+    if (goal !== null && goal !== pw.at && hand.includes("heli") && live(S, goal) && (dmine[goal] === undefined || dmine[goal] >= 4)) {
+      const teamHeli = S.hands.reduce((n, h) => n + h.filter(c => c === "heli").length, 0);
+      if (teamHeli >= 2) return A({ t: "heli", card: "heli", who: S.pawns.map((w, q) => w.at === pw.at ? q : -1).filter(q => q >= 0), to: goal });
+    }
+    if (goal !== null && S.acts >= 1 && goal !== pw.at) {
+      const d = distMap(S, p, pw.at);
+      if (d[goal] !== undefined) {
+        if (pw.role === "pilot" && !S.flown && d[goal] > 2 && live(S, goal)) return A({ t: "fly", to: goal });
+        // 목표에 한 걸음 가까이
+        const g = {}; g[goal] = 0; const qq = [goal];
+        while (qq.length) { const x = qq.shift(); for (const n of reach(S, p, x)) if (g[n] === undefined) { g[n] = g[x] + 1; qq.push(n); } }
+        const step = moveTargets(S, p).filter(i => g[i] !== undefined && g[i] < (g[pw.at] === undefined ? 99 : g[pw.at])).sort((a, b) => g[a] - g[b] || S.slots[a].st - S.slots[b].st)[0];
+        if (step !== undefined) return A({ t: "move", to: step });
+      }
+    }
+    // 7) 침수 타일 보수 (중요한 곳 먼저)
+    if (crit.length && (S.acts >= 1 || S.engHalf)) return A({ t: "shore", at: crit[0] });
+    if (sh.length && (S.acts >= 1 || S.engHalf)) {
+      sh.sort((a, b) => (S.pawns.filter(w => w.at === b).length - S.pawns.filter(w => w.at === a).length));
+      return A({ t: "shore", at: sh[0] });
+    }
+    if (S.acts >= 1) { // 가까운 침수 타일 쪽으로
+      const fs = flooded().filter(i => dmine[i] !== undefined && i !== pw.at).sort((a, b) => dmine[a] - dmine[b]);
+      if (fs.length && !crit.length) {
+        const g = {}; g[fs[0]] = 0; const qq = [fs[0]];
+        while (qq.length) { const x = qq.shift(); for (const n of reach(S, p, x)) if (g[n] === undefined) { g[n] = g[x] + 1; qq.push(n); } }
+        const step = moveTargets(S, p).filter(i => g[i] !== undefined && g[i] < (g[pw.at] === undefined ? 99 : g[pw.at])).sort((a, b) => g[a] - g[b])[0];
+        if (step !== undefined && g[step] >= 1) return A({ t: "move", to: step });
+      }
+    }
+    return A({ t: "end" });
+  }
+  function total4(S, tr) { return S.hands.reduce((n, h) => n + h.filter(c => c === tr).length, 0) >= 4; }
   function replay(np, seed, level, log) { const S = setup(np, seed, level); for (const a of log) apply(S, a); return S; }
 
   return { ROWS, CELLS, TILES, TREASURES, TR_NAME, TR_TILES, TILE_TR, ROLES, ROLE_IDS, HAND_MAX, LEVEL_MAX, floodCount, setup, apply, replay,
-    moveTargets, shoreTargets, flyTargets, navTargets, giveTargets, canCapture, reach, waitingOn, orth, diag, isCard };
+    bot, moveTargets, shoreTargets, flyTargets, navTargets, giveTargets, canCapture, reach, waitingOn, orth, diag, isCard };
 });

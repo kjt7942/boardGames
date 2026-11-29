@@ -230,3 +230,21 @@ body.bg-game.fi { min-height: 0; height: 100%; background: #123e52 url("img/sea_
   .fi-pawn { width: clamp(12px,3.3vw,18px); }
 }
 @media (max-width: 380px) { .fi-side { padding: 8px; } .fi-board { padding: 5px; gap: 2px; } .fi-tile .nm { font-size: 6px; } .fi-acts .fi-btn { padding-inline: 10px; } }
+
+/* Computer controlled adventurers share the same portrait language. */
+.fi-player { position: relative; }
+.fi-player.bot { border-style: dashed; border-color: #58c9bd88; background: #2aa99b0d; }
+.fi-player.bot.turn { border-color: #70dfc9; }
+.fi-player.bot .fi-bot {
+  position: absolute; z-index: 2; top: 34px; left: 34px; display: block;
+  width: 26px; height: 26px; border: 2px solid #f0d18a; border-radius: 50%;
+  background: #173c49 url("img/bot_badge.webp") center / cover no-repeat;
+  box-shadow: 0 2px 7px #071923b8;
+}
+.fi-player.thinking .fi-bot { animation: fi-bot-pulse 1.25s ease-in-out infinite; }
+.fi-pawn.bot { outline: 1px dashed #fff0b3; outline-offset: 1px; }
+@keyframes fi-bot-pulse {
+  0%,100% { box-shadow: 0 2px 7px #071923b8, 0 0 0 0 #58dfd177; transform: scale(1); }
+  50% { box-shadow: 0 2px 7px #071923b8, 0 0 0 4px #58dfd133, 0 0 11px #58dfd1cc; transform: scale(1.06); }
+}
+@media (prefers-reduced-motion: reduce) { .fi-player.thinking .fi-bot { animation: none; } }
