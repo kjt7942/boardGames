@@ -67,3 +67,35 @@ body.sd{background:radial-gradient(circle at 50% 20%,#3a2a5a 0%,#1b1530 55%,#0c0
 .sd-panel,.sd-info,.sd-mate{background-image:linear-gradient(#000a,#000a),url("img/panel.webp");background-size:auto,256px}
 .sd-cell.empty{background:url("img/slot_cell.webp") center/cover;opacity:.7}
 .sd-btn.spin{background-image:linear-gradient(150deg,#ffd24d,#f0a62b)}
+
+/* 전투 이펙트 */
+.fx{position:absolute;--s:64px;width:var(--s);height:var(--s);transform:translate(-50%,-50%);pointer-events:none;z-index:6;background-size:400% 100%;background-repeat:no-repeat}
+.fx.slash{background-image:url("img/fx/slash.webp");animation:fx4 .32s linear forwards}
+.fx.hit_spark{background-image:url("img/fx/hit_spark.webp");animation:fx4 .28s linear forwards}
+.fx.fire_burst{background-image:url("img/fx/fire_burst.webp");animation:fx4 .42s linear forwards}
+.fx.frost_burst{background-image:url("img/fx/frost_burst.webp");animation:fx4 .42s linear forwards}
+.fx.heal{background-image:url("img/fx/heal.webp");animation:fx4 .5s linear forwards}
+.fx.death_puff{background-image:url("img/fx/death_puff.webp");animation:fx4 .5s linear forwards;mix-blend-mode:normal}
+.fx.shock_ring{mix-blend-mode:screen;background-image:url("img/fx/shock_ring.webp");animation:fx4 .45s linear forwards}
+.fx.magic_burst{background-image:url("img/fx/magic_burst.webp");animation:fx4 .5s linear forwards}
+.fx.sparkle{background-image:url("img/fx/sparkle.webp");background-size:100% 100%;animation:spk .5s ease-out forwards}
+@keyframes fx4{0%,24.9%{background-position:0 0}25%,49.9%{background-position:33.333% 0}50%,74.9%{background-position:66.666% 0}75%,100%{background-position:100% 0;opacity:.0}}
+@keyframes spk{from{transform:translate(-50%,-50%) scale(.3) rotate(0)}to{transform:translate(-50%,-90%) scale(1.3) rotate(90deg);opacity:0}}
+.proj{position:absolute;width:34px;height:34px;transform:translate(-50%,-50%) rotate(var(--a,0rad));pointer-events:none;z-index:5;background:center/contain no-repeat;transition:left .22s linear,top .22s linear;filter:drop-shadow(0 0 6px #fff8)}
+.proj.arrow{background-image:url("img/fx/arrow.webp")}.proj.fireball{background-image:url("img/fx/fireball.webp");width:42px;height:42px}.proj.ice_shard{background-image:url("img/fx/ice_shard.webp")}.proj.magic_orb{background-image:url("img/fx/magic_orb.webp")}.proj.leaf_dart{background-image:url("img/fx/leaf_dart.webp")}
+.dn{position:absolute;z-index:8;transform:translate(-50%,0);font-weight:900;font-size:clamp(13px,2.4vw,18px);color:#fff;text-shadow:0 0 3px #000,0 2px 0 #000,2px 0 0 #000,-2px 0 0 #000;pointer-events:none;animation:dn .8s ease-out forwards}
+.dn.big{font-size:clamp(20px,4vw,30px);color:#ffe27a}.dn.flame{color:#ffb27a}.dn.frost{color:#aee6ff}.dn.forest{color:#c4f5a0}.dn.foe{color:#ff8f8f}.dn.heal{color:#8dffb4}.dn.aoe{font-size:clamp(11px,2vw,15px);opacity:.9}.dn.base{color:#ff5a5a;font-size:clamp(22px,5vw,36px)}
+@keyframes dn{0%{opacity:0;transform:translate(-50%,6px) scale(.6)}15%{opacity:1;transform:translate(-50%,-4px) scale(1.25)}100%{opacity:0;transform:translate(-50%,-34px) scale(1)}}
+.vig{position:absolute;inset:0;z-index:9;pointer-events:none;background:url("img/fx/screen_vignette_red.webp") center/100% 100% no-repeat;animation:vig .5s ease-out forwards}
+@keyframes vig{from{opacity:1}to{opacity:0}}
+.sd-field.shake{animation:shk .22s linear}.sd-field.shake2{animation:shk2 .38s linear}
+@keyframes shk{0%,100%{transform:translate(0)}25%{transform:translate(-3px,2px)}50%{transform:translate(3px,-2px)}75%{transform:translate(-2px,-2px)}}
+@keyframes shk2{0%,100%{transform:translate(0)}15%{transform:translate(-7px,4px)}30%{transform:translate(6px,-5px)}45%{transform:translate(-5px,-4px)}60%{transform:translate(5px,4px)}80%{transform:translate(-3px,2px)}}
+.sd-e.boss::before{content:"";position:absolute;left:50%;top:50%;width:180%;aspect-ratio:1;transform:translate(-50%,-50%);background:url("img/fx/boss_aura.webp") center/contain no-repeat;opacity:.8;pointer-events:none;animation:aura 2.2s ease-in-out infinite;z-index:-1}
+@keyframes aura{50%{transform:translate(-50%,-50%) scale(1.12);opacity:.5}}
+.sd-u.act,.sd-e.act{filter:brightness(1.4) drop-shadow(0 0 6px #fff8)}
+.sd-cell.spinning .spr,.sd-cell.spinning .emo{animation:reel .09s linear infinite;filter:blur(2px)}
+@keyframes reel{0%{transform:translateY(-26%)}100%{transform:translateY(26%)}}
+.sd-cell.land{animation:land .26s cubic-bezier(.2,1.6,.4,1)}
+@keyframes land{0%{transform:scale(.8)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.sd-field.shake,.sd-field.shake2,.sd-cell.spinning .spr,.sd-cell.land{animation:none}}

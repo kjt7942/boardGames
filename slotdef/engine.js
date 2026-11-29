@@ -200,19 +200,22 @@
       return { id, d, x, hp, maxhp: hp, atk: Math.floor(d.atk * W.atkm / 100), def: d.def, cd: 3, alive: true, slow: 0, slowT: 0, poisonT: 0, sc: 0 };
     };
     const live = a => { for (let i = 0; i < a.length; i++) if (a[i].alive) return true; return false; };
+    let evAcc = [];
     const dealU = (e, u, n) => { // 적 → 병사
       let dmg = Math.max(1, n - u.def - u.auraDef);
-      u.hp -= dmg; if (u.hp <= 0) { if (u.d.revive && !u.revived) { u.revived = 1; u.hp = Math.floor(u.maxhp / 2); } else { u.hp = 0; u.alive = false; } }
+      u.hp -= dmg; if (u.hp <= 0) { if (u.d.revive && !u.revived) { u.revived = 1; u.hp = Math.floor(u.maxhp / 2); evAcc.push([7, us.indexOf(u), 0]); } else { u.hp = 0; u.alive = false; evAcc.push([4, us.indexOf(u), 0]); } }
+      return dmg;
     };
     const dealE = (e, n, boss) => {
       let dmg = Math.max(1, n - e.def); if (e.d.resist) dmg = Math.max(1, Math.floor(dmg * (100 - e.d.resist) / 100));
       if (boss && (e.d.boss || e.id === "e8" || e.id === "e5")) dmg = Math.floor(dmg * 125 / 100);
-      e.hp -= dmg; if (e.hp <= 0) { e.alive = false; kills++; }
+      e.hp -= dmg; if (e.hp <= 0) { e.alive = false; kills++; evAcc.push([3, en.indexOf(e), dmg]); }
+      return dmg;
     };
     for (let t = 0; t < TICK_MAX; t++) {
       // 등장
       if (spawnI < W.list.length && t % 5 === 0) { en.push(mkEnemy(W.list[spawnI], LANE + (spawnI % 3) * 40)); spawnI++; }
-      const ev = [];
+      const ev = evAcc;
       // 오라 계산
       us.forEach(u => { u.auraDef = 0; });
       us.forEach(a => { if (a.alive && a.d.auraDef) us.forEach(b => { if (b.alive && Math.abs(b.x - a.x) <= a.d.auraRange && b.auraDef < a.d.auraDef) b.auraDef = a.d.auraDef; }); });
@@ -223,33 +226,34 @@
         if (u.d.healAllPct && --u.hacd <= 0) { u.hacd = u.d.healAllEvery; us.forEach(b => { if (b.alive) b.hp = Math.min(b.maxhp, b.hp + Math.floor(b.maxhp * u.d.healAllPct / 100)); }); ev.push([0, ui, -1]); }
         if (u.d.heal && --u.hcd <= 0) {
           let best = null; us.forEach(b => { if (b.alive && b.hp < b.maxhp && Math.abs(b.x - u.x) <= u.d.healRange && (!best || b.hp / b.maxhp < best.hp / best.maxhp)) best = b; });
-          if (best) { u.hcd = u.d.healEvery; best.hp = Math.min(best.maxhp, best.hp + Math.floor(u.d.heal * STAR_MULT[u.star] / 100)); ev.push([0, ui, us.indexOf(best), 1]); } else u.hcd = 2;
+          if (best) { u.hcd = u.d.healEvery; best.hp = Math.min(best.maxhp, best.hp + Math.floor(u.d.heal * STAR_MULT[u.star] / 100)); ev.push([6, ui, us.indexOf(best), Math.floor(u.d.heal * STAR_MULT[u.star] / 100)]); } else u.hcd = 2;
         }
         if (--u.cd > 0) return;
         let tg = null, td = 1e9; en.forEach(e => { if (e.alive && e.x <= LANE) { const dx = e.x - u.x; if (dx <= u.d.rng && dx > -200 && Math.abs(dx) < td) { td = Math.abs(dx); tg = e; } } });
         if (!tg) { u.cd = 1; return; }
         u.cd = u.slow > 0 ? Math.ceil(u.spd * 1.3) : u.spd;
         const ti = en.indexOf(tg);
-        if (u.d.aoe) en.forEach(e => { if (e.alive && Math.abs(e.x - tg.x) <= u.d.aoe) { dealE(e, u.atk, u.boss); if (u.d.slow) { e.slowT = 15; e.slow = u.d.slow; } } });
-        else dealE(tg, u.atk, u.boss);
-        ev.push([1, ui, ti]);
+        let main = 0;
+        if (u.d.aoe) en.forEach(e => { if (e.alive && Math.abs(e.x - tg.x) <= u.d.aoe) { const dd = dealE(e, u.atk, u.boss); if (e === tg) main = dd; else ev.push([9, en.indexOf(e), dd]); if (u.d.slow) { e.slowT = 15; e.slow = u.d.slow; } } });
+        else main = dealE(tg, u.atk, u.boss);
+        ev.push([1, ui, ti, main, u.d.aoe ? 1 : 0]);
       });
       // 적 행동
       en.forEach((e, ei) => {
         if (!e.alive) return;
         if (e.poisonT > 0 && t % 10 === 0) { /* 독은 병사에게만 */ }
         if (e.slowT > 0) e.slowT--; else e.slow = 0;
-        if (e.d.summon && t > 0 && t % e.d.summon[2] === 0) for (let k = 0; k < e.d.summon[1]; k++) en.push(mkEnemy(e.d.summon[0], e.x + 60 + k * 40));
+        if (e.d.summon && t > 0 && t % e.d.summon[2] === 0) { for (let k = 0; k < e.d.summon[1]; k++) en.push(mkEnemy(e.d.summon[0], e.x + 60 + k * 40)); ev.push([8, ei, 0]); }
         let tg = null, td = 1e9; us.forEach(u => { if (u.alive) { const dx = e.x - u.x; if (dx >= -100 && dx <= e.d.rng && dx < td) { td = dx; tg = u; } } });
         if (tg) {
-          if (--e.cd <= 0) { e.cd = e.d.spd; dealU(e, tg, e.atk); if (e.d.poison) tg.poison = 30, tg.pdmg = e.d.poison; ev.push([2, ei, us.indexOf(tg)]); }
+          if (--e.cd <= 0) { e.cd = e.d.spd; const dd = dealU(e, tg, e.atk); if (e.d.poison) tg.poison = 30, tg.pdmg = e.d.poison; ev.push([2, ei, us.indexOf(tg), dd]); }
         } else {
           e.x -= Math.max(5, Math.floor(e.d.mv * (100 - e.slow) / 100));
-          if (e.x <= 400) { e.alive = false; leaked += e.d.leak; }
+          if (e.x <= 400) { e.alive = false; leaked += e.d.leak; ev.push([5, ei, e.d.leak]); }
         }
       });
       us.forEach(u => { if (u.alive && u.poison > 0) { u.poison--; if (t % 10 === 0) { u.hp -= u.pdmg; if (u.hp <= 0) u.alive = false; } } });
-      if (withFrames && t % 2 === 0) frames.push({ t, u: us.map(u => u.alive ? Math.max(1, Math.round(u.hp * 100 / u.maxhp)) : 0), e: en.filter(e => e.alive).map(e => [e.id, e.x, Math.max(1, Math.round(e.hp * 100 / e.maxhp)), en.indexOf(e)]), ev });
+      if (withFrames && t % 2 === 1) { frames.push({ t, u: us.map(u => u.alive ? Math.max(1, Math.round(u.hp * 100 / u.maxhp)) : 0), e: en.filter(e => e.alive).map(e => [e.id, e.x, Math.max(1, Math.round(e.hp * 100 / e.maxhp)), en.indexOf(e)]), ev }); evAcc = []; } else if (!withFrames) evAcc = [];
       if (spawnI >= W.list.length && !live(en)) break;
     }
     en.forEach(e => { if (e.alive) { leaked += e.d.leak; e.alive = false; } });
