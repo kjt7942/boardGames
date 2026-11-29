@@ -17,6 +17,7 @@
     { id: "codebreak", name: "코드 추리", category: "추리", thumb: "th_codebreak", banner: "ban_codebreak", players: "2–4명", minutes: 15, online: [2, 3, 4], icon: "🔐", description: "상대의 숨은 숫자 타일을 추리해 모두 공개시키세요." },
     { id: "memory", name: "짝 맞추기", category: "추리", thumb: "th_memory", banner: "ban_memory", players: "1–4명", minutes: 10, online: [2, 3, 4], icon: "🐾", description: "같은 그림 두 장을 찾아요. 짝을 맞히면 한 번 더 뒤집을 수 있어요." },
     { id: "werewolf", name: "한밤의 늑대인간", category: "추리", thumb: "th_werewolf", banner: "ban_werewolf", players: "3–10명", minutes: 10, online: [3, 4, 5, 6, 7, 8, 9, 10], icon: "🌕", description: "밤 사이 카드가 몰래 바뀌어요. 능력으로 단서를 모으고, 토론과 투표로 늑대인간을 찾아내세요." },
+    { id: "slotdef", name: "슬롯 디펜스", category: "협동", thumb: "th_slotdef", banner: "ban_slotdef", players: "1–4명", minutes: 15, online: [2, 3, 4], icon: "🎰", description: "슬롯을 돌려 병사를 소환하고 함께 안개 군단으로부터 요새를 지키세요. 줄을 이어 보너스를 받고 같은 병사를 합성해 강해져요." },
     { id: "forbidden", name: "금지된 섬", category: "협동", thumb: "th_forbidden", banner: "ban_forbidden", players: "1–4명", minutes: 30, online: [2, 3, 4], icon: "🏝️", description: "가라앉는 섬에서 4가지 보물을 모아 다 함께 헬리콥터로 탈출하세요. 모두 이기거나 모두 지는 협동 게임이에요." }
   ];
   window.BGTHEME = { games, image };

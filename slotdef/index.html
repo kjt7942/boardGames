@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="../manifest.json"><meta name="theme-color" content="#10111d">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png"><link rel="icon" type="image/png" href="../icons/favicon.png"><title>슬롯 디펜스</title>
+<link rel="stylesheet" href="../theme.css"><link rel="stylesheet" href="theme.css">
+</head>
+<body class="sd">
+<script src="../fx.js"></script><script src="../firebase-config.js"></script><script src="../net.js"></script><script src="engine.js"></script><script src="../partykit.js"></script>
+<script>
+(()=>{
+"use strict";
+const E=SDE, U=E.UNITS, EN=E.ENEMIES;
+const PREP_MS=40000, FRAME_MS=130;
+const PKUI=PK.shell({title:"슬롯 디펜스",icon:"🎰",color:"#f0a62b",tagline:"슬롯을 돌려 병사를 소환하고, 함께 안개 군단으로부터 요새를 지키세요 (협동)",
+ modes:[{v:"solo",label:"🤖 혼자 / 컴퓨터 동료"},{v:"online",label:"🌐 온라인"}],
+ options:[{id:"optN",key:"n",label:"컴퓨터 동료",values:[0,1,2,3].map(n=>({v:n,label:n?n+"명":"없음"})),def:0,modes:["solo"],num:true}],
+ rules:["<b>목표</b>: 12라운드 동안 몰려오는 안개 군단을 막아 <b>요새(♥)</b>를 지키세요. 요새 체력은 모두가 함께 써요. 한 판 약 15분.",
+  "<b>준비 단계(약 40초, 모두 동시에)</b>: 🎰 <b>스핀</b>으로 3x3 슬롯의 병사를 뽑아요. <b>🔒 잠근 칸</b>은 그대로 남고 나머지만 다시 돌아요. 한 라운드 무료 3번, 이후엔 골드 2.",
+  "<b>합성</b>: 같은 병사 3명이 모이면 ★ 한 단계 높은 병사 1명으로 합쳐져요(★3까지).",
+  "<b>줄 보너스</b>: 가로·세로·대각선 한 줄이 같은 종족이면 🌳숲=체력+25% · 🔥화염=공격+25% · ❄️서리=공격속도+20%.",
+  "<b>전투(자동)</b>: 모든 팀원의 병사가 한 전장에서 함께 싸워요. 앞줄(맨 왼쪽 열)이 먼저 맞고, 뒷줄은 멀리서 도와요. 적이 요새까지 오면 체력이 깎여요.",
+  "<b>협동</b>: 동료에게 병사나 골드를 선물할 수 있고, 치유사·오라 병사는 모두를 도와요. 라운드가 끝나면 <b>유물</b> 한 가지를 골라요.",
+  "<b>패배</b>: 요새 체력이 0이 되면 모두 패배. 12라운드를 버티면 모두 승리!"],
+ onStart:sel=>{if(sel.mode==="solo")startSolo(1+sel.n);else openOnline()},
+ onNew:()=>{const c=ctx;stop();if(c&&c.leave&&!c.isSolo)c.leave()}});
+const app=document.createElement("div");app.id="app";app.className="sd-stage";PKUI.table.appendChild(app);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const snd=(n)=>{try{FX.sfx(n)}catch(e){}};
+const EMO={f1:"🌰",f2:"🍃",f3:"🐗",f4:"🌿",f5:"🌳",f6:"👑",r1:"🔥",r2:"🧨",r3:"🐢",r4:"👹",r5:"💣",r6:"🦅",b1:"⛄",b2:"🐰",b3:"🐻‍❄️",b4:"❄️",b5:"🛡️",b6:"🐉",
+ e1:"🟣",e2:"🦇",e3:"💀",e4:"🏹",e5:"🗿",e6:"👻",e7:"🐸",e8:"⚔️",boss1:"👁️",boss2:"😈"};
+const FACE={forest:"🌳",flame:"🔥",frost:"❄️"};
+function spr(id,cls=""){const dir=U[id]?"units":"enemies";return `<img class="spr ${cls}" src="img/${dir}/${id}.webp" alt="" onerror="this.outerHTML='<span class=&quot;emo ${cls}&quot;>${EMO[id]||"❔"}</span>'">`}
+
+let ctx=null, me=0, np=0, names=[], DATA={}, base=null, work=null, acts=[], lock=[], sel=-1, committed=false, phase="wait";
+let done={}, queue=[], hostT=null, timerEnd=0, tickT=null, animT=null, botT=[], resultInfo=null, shownOver=false, started=false;
+
+function openOnline(){
+  if(!window.BGNet){PKUI.setup();PKUI.note("온라인 모듈을 불러오지 못했어요");return}
+  BGNet.open({game:"slotdef",title:"슬롯 디펜스",sizes:[2,3,4].map(n=>({np:n,label:n+"명"})),onStart:start,onClose:()=>{stop();PKUI.setup()}});
+}
+function startSolo(n){
+  const store={},fake={me:0,np:n,isHost:true,isSolo:true,names:["나",...Array.from({length:n-1},(_,i)=>"컴"+(i+1))],
+    put(k,v){store[k]=JSON.parse(JSON.stringify(v));setTimeout(()=>fake._d&&fake._d(JSON.parse(JSON.stringify(store))),0);return Promise.resolve()},
+    set onData(f){fake._d=f;f(store)},get onData(){return fake._d},leave(){},finish(){},onLeft:null};
+  start(fake);
+}
+function clearTimers(){clearTimeout(hostT);clearInterval(tickT);clearInterval(animT);botT.forEach(clearTimeout);botT=[];hostT=null;tickT=null;animT=null}
+function stop(){clearTimers();ctx=null;base=null;work=null;started=false}
+function start(c){
+  clearTimers();ctx=c;me=c.me;np=c.np;names=c.names;DATA={};base=null;work=null;acts=[];lock=[];sel=-1;committed=false;phase="wait";done={};queue=[];resultInfo=null;shownOver=false;started=false;
+  c.onData=onData;app.innerHTML=`<div class="sd-panel"><div class="sd-sub">게임을 준비하는 중…</div></div>`;
+}
+const nm=p=>esc(names[p]||"?");
+const complete=(r)=>DATA["adv"+r]!==undefined||Array.from({length:np},(_,p)=>p).every(p=>DATA["d"+r+"_"+p]!==undefined);
+
+function onData(x){
+  DATA=x||{};if(!ctx)return;
+  if(!DATA.start){if(ctx.isHost&&!started){started=true;ctx.put("start",{seed:(Math.random()*4294967296)>>>0})}return}
+  if(!base){base=E.setup(np,DATA.start.seed);E.startRound(base);enterPrep()}
+  // 끝난 라운드를 차례로 처리
+  let guard=0;
+  while(!base.over&&complete(base.round)&&guard++<20){
+    const r=base.round,pre=E.clone(base),a=Array.from({length:np},(_,p)=>DATA["d"+r+"_"+p]||[]);
+    E.resolve(base,a);queue.push({pre,acts:a,round:r});
+  }
+  if(queue.length&&phase!=="battle")playNext();
+  else if(phase==="prep"){committed=committed||DATA["d"+base.round+"_"+me]!==undefined;draw()}
+  else if(phase==="wait"||phase==="end")draw();
+}
+function enterPrep(){
+  phase="prep";acts=[];lock=Array(9).fill(false);sel=-1;committed=!!(base&&DATA["d"+base.round+"_"+me]!==undefined);
+  work=E.clone(base);
+  if(committed&&DATA["d"+base.round+"_"+me])DATA["d"+base.round+"_"+me].forEach(a=>E.act(work,me,a));
+  timerEnd=Date.now()+PREP_MS;clearInterval(tickT);tickT=setInterval(timerTick,500);
+  if(ctx&&ctx.isHost){clearTimeout(hostT);const r=base.round;hostT=setTimeout(()=>{if(ctx&&base&&base.round===r&&!complete(r))ctx.put("adv"+r,1)},PREP_MS+800)}
+  if(ctx&&ctx.isSolo&&np>1&&!committed){botT.forEach(clearTimeout);botT=[];for(let p=1;p<np;p++){const r=base.round;botT.push(setTimeout(()=>{if(ctx&&base&&base.round===r&&DATA["d"+r+"_"+p]===undefined)ctx.put("d"+r+"_"+p,E.botPlan(base,p))},2500+p*1800))}}
+  snd("start");draw();
+}
+function timerTick(){const el=document.getElementById("sdTimer");if(!el)return;const s=Math.max(0,Math.ceil((timerEnd-Date.now())/1000));el.textContent=committed?"동료를 기다리는 중…":s+"초";}
+function send(a){ // 내 행동: 작업 복사본에 바로 적용하고 기록
+  if(phase!=="prep"||committed)return false;
+  if(!E.act(work,me,a))return false;acts.push(a);return true;
+}
+function commit(){
+  if(phase!=="prep"||committed||!ctx)return;committed=true;snd("ok");ctx.put("d"+base.round+"_"+me,acts.slice());draw();
+}
+
+// ───── 전투 연출 ─────
+function playNext(){
+  const q=queue.shift();if(!q)return;
+  phase="battle";clearInterval(tickT);clearTimeout(hostT);botT.forEach(clearTimeout);
+  const S0=E.clone(q.pre),res=E.resolve(S0,q.acts,{frames:true}),fr=res.frames;
+  resultInfo={round:q.round,res,after:S0};
+  const skipOld=queue.length>0; // 밀린 라운드는 건너뜀
+  app.innerHTML=battleHtml(q,res);
+  const field=app.querySelector(".sd-field"),ue={},ee={};
+  res.units.forEach((u,i)=>{const d=document.createElement("div");d.className="sd-u p"+u.p;d.style.left=(u.x/105)+"%";d.style.top=(18+((u.cell/3|0)*21)+((u.p%2)*6))+"%";d.innerHTML=spr(u.id)+`<i class="hp"><b style="width:100%"></b></i>`+(u.star>1?`<s class="st">${"★".repeat(u.star)}</s>`:"");field.appendChild(d);ue[i]=d});
+  let f=0;const total=fr.length;snd("whoosh");
+  const finish=()=>{clearInterval(animT);animT=null;afterBattle(q,res)};
+  if(skipOld||!total){setTimeout(finish,50);return}
+  const bar=app.querySelector("#sdProg");
+  animT=setInterval(()=>{
+    if(f>=total){finish();return}
+    const fm=fr[f++];
+    fm.u.forEach((h,i)=>{const d=ue[i];if(!d)return;d.classList.toggle("dead",h===0);const b=d.querySelector(".hp b");if(b)b.style.width=h+"%"});
+    const seen={};
+    fm.e.forEach(([id,x,h,idx])=>{seen[idx]=1;let d=ee[idx];if(!d){d=document.createElement("div");d.className="sd-e"+(EN[id].boss?" boss":"");d.style.top=(20+((idx*37)%52))+"%";d.innerHTML=spr(id)+`<i class="hp"><b></b></i>`;field.appendChild(d);ee[idx]=d}
+      d.style.left=(x/105)+"%";d.querySelector(".hp b").style.width=h+"%"});
+    Object.keys(ee).forEach(k=>{if(!seen[k]){ee[k].remove();delete ee[k]}});
+    fm.ev.forEach(([k,i,j])=>{const a=k===2?ee[i]:ue[i],b=k===2?ue[j]:(k===1?ee[j]:ue[j]);if(a){a.classList.add("act");setTimeout(()=>a.classList.remove("act"),120)}if(b&&k!==0){b.classList.add("hit");setTimeout(()=>b.classList.remove("hit"),120)}});
+    if(bar)bar.style.width=Math.min(100,Math.round(f*100/total))+"%";
+    if(f%6===0)snd("tap");
+  },FRAME_MS);
+  const sk=app.querySelector("#sdSkip");if(sk)sk.onclick=()=>{f=total};
+}
+function battleHtml(q,res){
+  return `<div class="sd-wrap">${hud(q.round,true)}<div class="sd-field"><div class="sd-prog"><b id="sdProg"></b></div></div>
+  <div class="sd-row"><button class="sd-btn ghost" id="sdSkip">⏩ 건너뛰기</button></div></div>`;
+}
+function afterBattle(q,res){
+  const S=base;
+  if(res.leaked>0){snd("bad");try{FX.vib(200)}catch(e){}}else snd("ok");
+  if(queue.length){playNext();return}
+  if(S.over){phase="end";draw();showOver();return}
+  enterPrep();
+}
+function showOver(){
+  if(shownOver)return;shownOver=true;
+  setTimeout(()=>{snd(base.over.win?"win":"lose");if(base.over.win)try{FX.confetti()}catch(e){}PKUI.win(base.over.win?"🎉 요새를 지켜냈어요!":"🌫️ 안개가 요새를 삼켰어요…",base.over.why+` · 처치 ${base.kills}마리`)},800);
+}
+
+// ───── 화면 ─────
+function hud(round,battle){
+  const S=base,hpPct=Math.round(S.hp*100/S.maxhp);
+  return `<div class="sd-hud"><div class="rd">라운드 <b>${Math.min(round,E.ROUNDS)}</b>/${E.ROUNDS}</div><div class="fort"><img class="hrt" src="img/heart_base.webp" alt=""><div class="bar"><b style="width:${hpPct}%"></b></div><span class="n">${S.hp}/${S.maxhp}</span></div>${battle?"":`<div class="gd"><img class="coin" src="img/coin.webp" alt=""> <b>${work?work.gold[me]:S.gold[me]}</b></div><div class="tm" id="sdTimer"></div>`}</div>`;
+}
+function cellHtml(c,i,showLock){
+  if(!c)return `<div class="sd-cell empty" data-c="${i}"></div>`;
+  const d=U[c.id],on=lock[i];
+  return `<div class="sd-cell t${d.tier} f-${d.fac}${sel===i?" sel":""}${on?" locked":""}" data-c="${i}">${spr(c.id)}<img class="tf" src="img/tier${d.tier}.webp" alt=""><img class="fe" src="img/fac_${d.fac}.webp" alt=""><span class="nm">${d.name}</span>${c.star>1?`<s class="st">${"★".repeat(c.star)}</s>`:""}${showLock?`<button class="lk" data-lk="${i}" title="잠금">${on?"🔒":"🔓"}</button>`:""}</div>`;
+}
+function lineText(S,p){
+  const lb=E.lineBonus(S,p);if(!lb.lines.length)return `<span class="dim">같은 종족을 한 줄로 이으면 보너스!</span>`;
+  const t={forest:"🌳 체력",flame:"🔥 공격",frost:"❄️ 속도"};return lb.lines.map(l=>`<span class="ln f-${l.f}">${t[l.f]} 보너스</span>`).join(" ");
+}
+function draw(){
+  if(!base)return;
+  if(phase==="battle")return;
+  const S=work||base,g=S.grids[me];
+  const hasOffer=!!S.offer[me]&&phase==="prep";
+  const relics=S.relics[me].map(r=>`<span class="rl" title="${E.RELICS[r].desc}">✨${E.RELICS[r].name}</span>`).join("");
+  const cost=E.spinCost(S,me),free=Math.max(0,E.freeSpins(S,me)-S.spins[me]);
+  const info=sel>=0&&g[sel]?(()=>{const c=g[sel],d=U[c.id],m=E.STAR_MULT[c.star]/100;return `<div class="sd-info"><b>${EMO[c.id]} ${d.name}</b> ${FACE[d.fac]}${E.FACTIONS[d.fac].name} · ${d.tier}등급 ${"★".repeat(c.star)}<br>❤️${Math.floor(d.hp*m)} ⚔️${Math.floor(d.atk*m)} 🛡️${d.def} · ${d.desc}</div>`})():`<div class="sd-info dim">칸을 눌러 병사 정보를 보고, 두 칸을 차례로 누르면 자리를 바꿔요.</div>`;
+  const mates=S.grids.map((_,p)=>p).filter(p=>p!==me).map(p=>`<div class="sd-mate${DATA["d"+base.round+"_"+p]!==undefined?" ready":""}"><div class="mh"><b>${nm(p)}</b> <span>💰${base.gold[p]}</span> <span class="rs">${DATA["d"+base.round+"_"+p]!==undefined?"✅ 준비 완료":"⏳ 생각 중"}</span></div><div class="mg">${base.grids[p].map(c=>c?`<span class="mc t${U[c.id].tier}">${EMO[c.id]}${c.star>1?`<s>${c.star}</s>`:""}</span>`:`<span class="mc"></span>`).join("")}</div>
+    ${committed||phase!=="prep"?"":`<div class="mb"><button class="sd-btn sm" data-gift="${p}" ${sel<0||!g[sel]?"disabled":""}>🎁 선택한 병사 선물</button><button class="sd-btn sm" data-gold="${p}" ${S.gold[me]<2?"disabled":""}>💰 2 선물</button></div>`}</div>`).join("");
+  const offer=hasOffer?`<div class="sd-offer"><div class="oh">🎁 유물을 하나 고르세요 <button class="sd-btn sm" id="sdRr" ${S.gold[me]<E.RELIC_REROLL?"disabled":""}>🎲 다시 뽑기 💰${E.RELIC_REROLL}</button></div><div class="ocs">${S.offer[me].map((r,i)=>`<button class="oc" data-rl="${i}"><b>${E.RELICS[r].name}</b><span>${E.RELICS[r].desc}</span></button>`).join("")}</div></div>`:"";
+  const dis=committed||phase!=="prep";
+  app.innerHTML=`<div class="sd-wrap">${hud(base.round,false)}${phase==="end"?`<div class="sd-panel">${base.over.win?"🎉 승리":"🌫️ 패배"} — ${esc(base.over.why)}</div>`:""}
+  ${offer}
+  <div class="sd-main"><div class="sd-grid">${g.map((c,i)=>cellHtml(c,i,!dis)).join("")}</div><div class="sd-side">${info}<div class="sd-lines">${lineText(S,me)}</div><div class="sd-relics">${relics||"<span class='dim'>유물 없음</span>"}</div></div></div>
+  <div class="sd-row"><button class="sd-btn spin" id="sdSpin" ${dis||hasOffer&&false||S.gold[me]<cost?"disabled":""}>🎰 스핀 ${free?`(무료 ${free})`:`(💰${cost})`}</button>
+   <button class="sd-btn ghost" id="sdSell" ${dis||sel<0||!g[sel]?"disabled":""}>💱 판매</button>
+   <button class="sd-btn go" id="sdGo" ${dis?"disabled":""}>${committed?"✅ 대기 중":"준비 완료"}</button></div>
+  ${mates?`<div class="sd-mates">${mates}</div>`:""}
+  ${base.last?`<div class="sd-last">지난 라운드: 처치 ${base.last.kills}/${base.last.total} · 요새 피해 ${base.last.leaked}</div>`:""}</div>`;
+  PKUI.msg(phase==="end"?(base.over.win?"🎉 "+base.over.why:"💀 "+base.over.why):committed?"모두 준비되면 전투가 시작돼요":hasOffer?"먼저 유물을 고르고, 슬롯을 돌려 병사를 모으세요":"🔒로 마음에 드는 병사를 잠그고 🎰 스핀!",phase==="end"?(base.over.win?"good":"bad"):"");
+  bind();timerTick();
+}
+function bind(){
+  const q=s=>app.querySelector(s);
+  app.querySelectorAll(".sd-cell").forEach(el=>el.onclick=e=>{
+    if(e.target.closest(".lk"))return;
+    const i=+el.dataset.c;if(phase!=="prep"||committed){sel=sel===i?-1:i;draw();return}
+    if(sel>=0&&sel!==i&&work.grids[me][sel]&&send({t:"swap",a:sel,b:i})){sel=-1;lock=lock.slice();snd("flip");draw();return}
+    sel=sel===i?-1:i;draw();
+  });
+  app.querySelectorAll(".lk").forEach(b=>b.onclick=()=>{const i=+b.dataset.lk;lock[i]=!lock[i];snd("tap");draw()});
+  const sp=q("#sdSpin");if(sp)sp.onclick=()=>{const lk=lock.map((v,i)=>v&&work.grids[me][i]?i:-1).filter(i=>i>=0);const before=JSON.stringify(work.grids[me]);if(send({t:"spin",lock:lk})){snd("magic");sel=-1;draw();const g=work.grids[me];if(g.some((c,i)=>c&&c.star>1&&!JSON.parse(before)[i]))try{FX.banner("⭐ 합성!","#ffd24d")}catch(e){}}};
+  const sl=q("#sdSell");if(sl)sl.onclick=()=>{if(send({t:"sell",i:sel})){sel=-1;snd("pop");draw()}};
+  const go=q("#sdGo");if(go)go.onclick=commit;
+  app.querySelectorAll("[data-rl]").forEach(b=>b.onclick=()=>{if(send({t:"relic",i:+b.dataset.rl})){snd("ok");draw()}});
+  const rr=q("#sdRr");if(rr)rr.onclick=()=>{if(send({t:"rerollRelic"})){snd("pop");draw()}};
+  app.querySelectorAll("[data-gift]").forEach(b=>b.onclick=()=>{if(send({t:"gift",to:+b.dataset.gift,i:sel})){sel=-1;snd("give");draw()}});
+  app.querySelectorAll("[data-gold]").forEach(b=>b.onclick=()=>{if(send({t:"gold",to:+b.dataset.gold,n:2})){snd("pop");draw()}});
+}
+})();
+</script>
+<script src="../theme.js"></script>
+</body></html>

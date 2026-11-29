@@ -16,7 +16,7 @@ body.fi {
   grid-auto-rows: max-content; align-content: start; align-items: start; gap: clamp(8px, 1.5vw, 18px);
   box-sizing: border-box; min-height: 100dvh; width: 100%; max-width: 1600px; margin: auto;
   padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-  background: #174459 url("img/sea_bg.webp") center / cover fixed;
+  background: #174459 url("img/sea_skin.webp") center / cover fixed;
 }
 .fi-stage::before { position: fixed; z-index: -1; inset: 0; background: linear-gradient(145deg,#14384e66,#0c293aba); content: ""; pointer-events: none; }
 .fi-title,.fi-sub,.fi-toast,.fi-overlay,.fi-result { grid-column: 1 / -1; }
@@ -40,7 +40,7 @@ body.fi {
 .fi-board {
   position: relative; grid-column: 2; grid-row: 3 / span 5; display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); grid-template-rows: repeat(6,minmax(0,1fr));
   gap: clamp(2px, .58vw, 7px); box-sizing: border-box; width: min(100%, 74dvh, 46vw); aspect-ratio: 1; justify-self: center; align-self: start; padding: clamp(5px,1vw,10px);
-  overflow: hidden; border: 1px solid #dbcfab68; border-radius: clamp(12px, 2vw, 22px); background: #1c6276 url("img/sea_bg.webp") center / cover; box-shadow: 0 18px 50px #061b2bb0, inset 0 0 0 3px #f4dfad20;
+  overflow: hidden; border: 1px solid #dbcfab68; border-radius: clamp(12px, 2vw, 22px); background: #1c6276 url("img/sea_skin.webp") center / cover; box-shadow: 0 18px 50px #061b2bb0, inset 0 0 0 3px #f4dfad20;
 }
 .fi-board::before { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(145deg,#5dc4c229,#0a344559); content: ""; pointer-events: none; }
 .fi-tile { position: relative; z-index: 1; min-width: 0; min-height: 0; overflow: hidden; border: 1px solid #f5e5b181; border-radius: clamp(4px, .9vw, 10px); background: #2e8492; box-shadow: 0 3px 7px #0c263866; transition: filter .2s, transform .2s, opacity .3s, box-shadow .2s; }
@@ -172,7 +172,7 @@ body.fi {
 @media (prefers-reduced-motion: reduce) { .fi *, .fi *::before, .fi *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; } }
 
 /* The shared shell keeps the menu and #bigmsg fixed; #table scrolls this content. */
-body.bg-game.fi { min-height: 0; height: 100%; background: #123e52 url("img/sea_bg.webp") center / cover fixed; color: var(--bg-ink); }
+body.bg-game.fi { min-height: 0; height: 100%; background: #123e52 url("img/sea_skin.webp") center / cover fixed; color: var(--bg-ink); }
 .fi-stage { display: block; box-sizing: border-box; width: 100%; max-width: 1080px; min-height: 0; margin: 0 auto; padding: 0; overflow: visible; background: transparent; }
 .fi-stage::before { content: none; }
 .fi-layout { display: grid; grid-template-columns: minmax(0,1fr) minmax(220px,290px); align-items: start; gap: clamp(10px,1.6vw,18px); width: 100%; margin: 0 auto; }
@@ -248,3 +248,73 @@ body.bg-game.fi { min-height: 0; height: 100%; background: #123e52 url("img/sea_
   50% { box-shadow: 0 2px 7px #071923b8, 0 0 0 4px #58dfd133, 0 0 11px #58dfd1cc; transform: scale(1.06); }
 }
 @media (prefers-reduced-motion: reduce) { .fi-player.thinking .fi-bot { animation: none; } }
+
+/* Sunken temples: weathered brass, sea glass, and warm expedition parchment. */
+body.bg-game.fi { --fi-brass:#e3c782; --fi-sea:#56c7c1; --fi-panel:#163b49ed; background-color:#072b3d; }
+.fi-stage { max-width:1440px; padding:clamp(10px,1.8vw,24px); }
+.fi-layout { grid-template-columns:minmax(0,1fr) minmax(236px,300px); gap:clamp(12px,1.8vw,24px); }
+.fi-main { gap:12px; }
+.fi-side,.fi-panel,.fi-result { border:1px solid #e2c98566; border-radius:18px; background:linear-gradient(145deg,#1d4b58eF,#102f40f2); box-shadow:0 14px 38px #041a25a6,inset 0 1px #fff3d51c; backdrop-filter:blur(14px); }
+.fi-side { gap:12px; padding:14px; }
+.fi-board { position:relative; width:min(100%,calc(100dvh - 190px),72vw); padding:clamp(7px,1vw,12px); gap:clamp(3px,.55vw,8px); overflow:visible; border:1px solid #f0d99a99; border-radius:22px; background:#0d6174 url("img/sea_skin.webp") center/cover; box-shadow:0 20px 54px #041824bd,0 0 0 5px #d5b77321,inset 0 0 0 2px #fff4d528; }
+.fi-board::before { z-index:0; inset:3px; border:1px solid #b8eeea38; background:radial-gradient(ellipse at 50% 45%,#54d9d31c,transparent 66%),linear-gradient(145deg,#86e4d41b,#09293d55); pointer-events:none; }
+.fi-tile { border:1px solid #f4e5b3b3; border-radius:clamp(5px,.85vw,11px); background:#987c4f; box-shadow:0 4px 9px #061e2bc4,inset 0 0 0 1px #142f3544; }
+.fi-tile::before { position:absolute; z-index:2; inset:0; border:1px solid #fff5d21c; border-radius:inherit; box-shadow:inset 0 0 12px #102a3566; content:""; pointer-events:none; }
+.fi-tile .art { filter:saturate(.91) contrast(1.04); }
+.fi-tile[data-st="1"] { border-color:#a5ecdfc9; box-shadow:0 0 0 1px #45c8c1a6,0 5px 12px #061e2bc7; }
+.fi-tile[data-st="1"] .art { filter:saturate(.7) hue-rotate(13deg) brightness(.77); transform:scale(1.06); }
+.fi-tile[data-st="1"]::after { background:linear-gradient(145deg,#9bebed55,#38b9c985 62%,#103e70aa),repeating-linear-gradient(165deg,transparent 0 12px,#d3ffff26 13px 15px,transparent 16px 25px); background-size:auto,100% 160%; animation:fi-current 5.5s linear infinite; }
+.fi-tile[data-st="2"] { visibility:hidden; }
+.fi-tile.sel { outline:2px solid #fff2b1; outline-offset:2px; box-shadow:0 0 0 5px #e4a74b99,0 0 22px #ffe7a9; }
+.fi-tile.can { box-shadow:0 0 0 2px #a5f0c0,0 0 17px #68edc4a8; }
+.fi-tile.hot { box-shadow:0 0 0 2px #ff9a6c,0 0 17px #f15d57b5; }
+.fi-pawn { border-width:2px; background-color:#e1c577; box-shadow:0 2px 0 #6b583a,0 4px 8px #061923d9,0 0 0 2px #0b3440b9; }
+.fi-pawn.me { outline:2px solid #fff2b2; outline-offset:2px; }
+.fi-player { border:1px solid #d9c48738; border-radius:14px; background:linear-gradient(135deg,#ffffff0b,#041d2a24); }
+.fi-player.turn { border-color:#f0d38b; background:linear-gradient(120deg,#efcb7430,#4fbfa722); box-shadow:inset 3px 0 #f2d48a,0 0 18px #d1aa4c1e; animation:fi-turn-glow 2.8s ease-in-out infinite; }
+.fi-port { border-color:#e2c783; box-shadow:0 3px 0 #735d36,0 5px 12px #041822a8; }
+.fi-btn { border:1px solid #fff0ba5c; border-radius:13px; background:linear-gradient(150deg,#f5dda0,#d7b86d); box-shadow:0 3px 0 #927648,0 6px 12px #0319236b; }
+.fi-btn.ghost { border-color:#c6e2d44a; background:linear-gradient(150deg,#285767,#173f50); color:#f6ead0; box-shadow:0 3px 0 #0a2936,0 6px 12px #03192366; }
+.fi-btn.on,.fi-acts .fi-btn.on { border-color:#fff1b0; background:linear-gradient(145deg,#fff0b7,#dcaa58); color:#332819; box-shadow:0 0 0 2px #ffdf8870,0 0 18px #f1cf7b70; }
+.fi-btn:not(:disabled):active { transform:translateY(2px); box-shadow:0 1px 0 #927648; }
+.fi-card { border:2px solid var(--card-edge); border-radius:12px; box-shadow:0 5px 14px #031720a8,inset 0 0 0 2px #fff6d52b; }
+.fi-hand { padding:10px 4px 14px; }
+.fi-hand .fi-card { scroll-snap-align:start; }
+.fi-card.sel { outline:2px solid #fff0a7; outline-offset:2px; transform:translateY(-8px) rotate(-1deg); }
+.fi-deck { border-color:#ead38f; box-shadow:3px 4px 0 #102d3b,6px 7px 0 #0e2532,0 9px 16px #04182270; }
+.fi-water { padding:10px; border:1px solid #c5dcae36; border-radius:14px; background:linear-gradient(150deg,#092f40aa,#24606b52); }
+.fi-water:has(.lv) { gap:9px; }
+.fi-water .lv { min-height:22px; overflow:hidden; border:1px solid #84c3c055; border-radius:7px; background:linear-gradient(180deg,#0b2634,#164b5b); color:#cfe5d7; font-weight:800; box-shadow:inset 0 1px #ffffff0a; }
+.fi-water .lv.cur { border-color:#ffe59c; background:linear-gradient(180deg,#f3d37e,#d4874c); color:#362515; box-shadow:0 0 0 2px #f0c87948,0 0 15px #f2c76c85,inset 0 1px #fff8d9; transform:translateY(-2px); }
+.fi-water .lv.skull { color:#f3d9b4; }
+.fi-water .lv.skull::after { font-size:15px; }
+.fi-water .draws { color:#e7dab6; }
+.fi-treasures { gap:8px; }
+.fi-tr { min-height:68px; border:1px solid #ddc7855c; border-radius:13px; background-color:#153c4c; background-size:58px; box-shadow:inset 0 1px #ffffff0c,0 4px 10px #05192345; transition:transform .2s,filter .2s,box-shadow .2s; }
+.fi-tr:not(.got) { filter:grayscale(.8) brightness(.68); }
+.fi-tr.got { border-color:#ffe49a; background-color:#31564d; box-shadow:inset 0 0 0 1px #ffe49a88,0 0 17px #edcf7180; animation:fi-relic .55s cubic-bezier(.2,.8,.2,1.3); }
+.fi-log { border:1px solid #d7c18139; border-radius:13px; background:#0a2938b8; }
+.fi-log .ln { border-bottom-color:#e8d59c1a; }
+.fi-acts { gap:9px; }
+.fi-result { background:linear-gradient(145deg,#1d4b58f5,#102f40f5); }
+@keyframes fi-current { to { background-position:0,0 100%; } }
+@keyframes fi-turn-glow { 0%,100% { box-shadow:inset 3px 0 #f2d48a,0 0 10px #d1aa4c12; } 50% { box-shadow:inset 3px 0 #fff1b1,0 0 18px #d1aa4c35; } }
+@keyframes fi-relic { from { transform:scale(.88); filter:brightness(1.7); } to { transform:scale(1); filter:none; } }
+@media (hover:hover) { .fi-tr.got:hover { transform:translateY(-2px); box-shadow:inset 0 0 0 1px #ffe49a,0 5px 22px #edcf71a0; } }
+@media (max-width:760px) {
+ .fi-stage { padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)); }
+ .fi-layout { gap:11px; }
+ .fi-board { width:min(100%,calc(100vw - 20px),calc(100dvh - 180px)); padding:6px; gap:3px; border-radius:17px; }
+ .fi-side { gap:8px; padding:10px; border-radius:15px; }
+ .fi-water { padding:8px; }
+ .fi-water .lv { min-height:28px; }
+ .fi-tr { min-height:62px; }
+ .fi-hand { margin-inline:-2px; }
+ .fi-acts .fi-btn,.fi-row .fi-btn { min-height:46px; }
+}
+@media (max-width:380px) {
+ .fi-board { width:min(100%,calc(100vw - 16px),calc(100dvh - 160px)); padding:5px; gap:2px; }
+ .fi-stage { padding-inline:max(6px,env(safe-area-inset-left)); }
+ .fi-side { padding:8px; }
+}
+@media (prefers-reduced-motion:reduce) { .fi-tile[data-st="1"]::after,.fi-player.turn,.fi-tr.got { animation:none; } }

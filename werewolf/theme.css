@@ -167,3 +167,161 @@ body.bg-game.ww:has(.ww-stage[data-phase="result"]) { background-image: url("img
   .ww-seat { min-width: 60px; min-height: 64px; }
   .ww-night { min-height: 112px; }
 }
+
+/* Moonlit village skin: keep the shared shell intact and dress the game table. */
+body.ww {
+  --ww-gold: #e7c681;
+  --ww-ink: #f8f4e9;
+  --ww-muted: #c6c2c8;
+  --ww-surface: #171b2bea;
+  --ww-raised: #20283aeF;
+  --ww-line: #d5c59a45;
+  --ww-shadow: 0 16px 44px #05091470;
+  --cc: #d8b875;
+  background-color: #111a2b;
+  background-image: linear-gradient(180deg, #0c14205c 0%, #101827a8 58%, #101827e8 100%), url("img/night-skin.webp");
+  background-position: center;
+  background-size: cover;
+  background-attachment: scroll;
+}
+body.bg-game.ww {
+  background-color: #111a2b;
+  background-image: linear-gradient(180deg, #0c14205c 0%, #101827a8 58%, #101827e8 100%), url("img/night-skin.webp");
+  background-attachment: scroll;
+}
+body.bg-game.ww:has(.ww-stage[data-phase="day"]),
+body.bg-game.ww:has(.ww-stage[data-phase="vote"]),
+body.bg-game.ww:has(.ww-stage[data-phase="result"]) {
+  background-color: #3b3030;
+  background-image: linear-gradient(180deg, #30222b42 0%, #202333b3 58%, #151b29f0 100%), url("img/dawn-skin.webp");
+}
+.ww-stage {
+  gap: clamp(10px, 1.8vw, 16px);
+  padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+}
+.ww-stage > * { animation: ww-rise .36s ease both; }
+.ww-panel, .ww-result {
+  border: 1px solid #e8d7a84a;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #1a2234f2, #151b2bea 70%);
+  box-shadow: 0 14px 34px #060a1475, inset 0 1px #ffffff0d;
+  backdrop-filter: blur(12px);
+}
+.ww-panel.prompt {
+  border-color: #e7c681a8;
+  background: linear-gradient(145deg, #252a3df5, #171c2ef0 72%);
+  box-shadow: inset 0 0 0 1px #e7c68127, 0 18px 42px #05091482;
+}
+.ww-title { text-shadow: 0 2px 18px #06091488; }
+.ww-sub { color: #d0cbd0; }
+.ww-btn {
+  min-height: 48px;
+  border: 1px solid #f4dfad88;
+  border-radius: 13px;
+  background: linear-gradient(180deg, #f0d69b, #d5b470);
+  box-shadow: 0 5px 16px #0509144d, inset 0 1px #fff8dfb3;
+  color: #292317;
+  font-weight: 780;
+}
+.ww-btn.ghost {
+  border-color: #c9bd9d55;
+  background: linear-gradient(180deg, #32384b, #252c3e);
+  box-shadow: inset 0 1px #ffffff12;
+  color: #f0eadc;
+}
+.ww-btn:focus-visible, .ww-card.pick:focus-visible, .pk:focus-visible {
+  outline: 3px solid #f2d18b;
+  outline-offset: 3px;
+}
+.ww-card {
+  border: 1px solid color-mix(in srgb, var(--role-accent) 60%, #f5e2b2);
+  border-radius: 15px;
+  background: linear-gradient(160deg, #292b3beF, #161b29);
+  box-shadow: 0 10px 24px #06091475, inset 0 0 0 2px #f7e6bd12;
+}
+.ww-card::before {
+  position: absolute;
+  z-index: 1;
+  inset: 4px;
+  border: 1px solid #f7e6bd38;
+  border-radius: 10px;
+  content: "";
+  pointer-events: none;
+}
+.ww-card .art { filter: saturate(.92) contrast(1.04); }
+.ww-card .nm { color: #f3e9d1; text-shadow: 0 1px 8px #060914aa; }
+.ww-card .tag, .ww-center .lbl { color: #c9c2b2; }
+.ww-card.sel { border-color: #f4db9b; box-shadow: 0 0 0 2px #e7c68177, 0 14px 32px #060914aa; }
+.ww-card.mini::before { inset: 2px; border-radius: 6px; }
+.ww-seat {
+  min-width: 68px;
+  min-height: 72px;
+  border-color: #d9c99b61;
+  border-radius: 16px;
+  background: linear-gradient(155deg, #273044f5, #1b2231f2);
+  box-shadow: 0 8px 18px #070b1455, inset 0 1px #ffffff12;
+  transition: transform .18s ease, border-color .18s ease, background .18s ease;
+}
+.ww-seat .av {
+  display: grid;
+  width: 37px;
+  height: 37px;
+  place-items: center;
+  border: 1px solid #e3ca896e;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 25%, #677084, #30394a 68%, #252c3d);
+  box-shadow: inset 0 1px #ffffff30, 0 2px 8px #05091455;
+  font-size: 1.32rem;
+}
+.ww-seat .nm { color: #eee8db; }
+.ww-seat.me { border-color: #f0d28c; box-shadow: 0 0 0 1px #f0d28c38, 0 8px 20px #070b1460; }
+.ww-seat.ready { background: linear-gradient(155deg, #29443f, #1b2d31); }
+.ww-seat.awake { border-color: #f4d58f; box-shadow: 0 0 0 2px #f4d58f4d, 0 0 24px #f4d58f58; }
+.ww-seat.voted { border-color: #df9291; background: linear-gradient(155deg, #4a303e, #2b2433); }
+.ww-seat .vc { border-color: #292c37; background: #e9c77e; }
+.ww-night {
+  min-height: clamp(136px, 22vh, 205px);
+  border: 1px solid #e6ce985c;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #142038c9, #121a2be8), url("img/night-skin.webp") center 45% / cover;
+  box-shadow: 0 14px 32px #06091470, inset 0 1px #fff5d322;
+}
+.ww-night .moon { filter: drop-shadow(0 0 22px #f5dfa477); }
+.ww-night .step {
+  margin-bottom: 14px;
+  border-color: #e5d19b55;
+  background: #121a2be8;
+  box-shadow: 0 4px 14px #05091455;
+  color: #f2e6c8;
+}
+.ww-night .bar { height: 5px !important; overflow: hidden; border-radius: 99px !important; background: #ffffff25 !important; }
+.ww-night .bar > div { border-radius: inherit !important; background: linear-gradient(90deg, #b79457, #f4dfaa) !important; box-shadow: 0 0 12px #f0cf7a99; }
+.ww-timer {
+  margin: 10px 0 14px;
+  color: #f7e5bd;
+  font-size: clamp(2.8rem, 10vw, 5rem);
+  font-weight: 760;
+  letter-spacing: .045em;
+  text-shadow: 0 3px 22px #edcb7a48;
+}
+.ww-log { border-color: #d6c69738; border-radius: 15px; background: #111827b8; }
+.ww-log .ln { border-color: #ffffff16; }
+.ww-vote-arrows .vl { border: 1px solid #d6c69735; border-radius: 12px; background: #222a3ceb; }
+.ww-result { border-color: #e8d29a80; background: linear-gradient(145deg, #20283aef, #151b2bea); }
+@keyframes ww-rise { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+@media (max-width: 420px) {
+  .ww-stage { gap: 9px; }
+  .ww-panel, .ww-result { border-radius: 16px; }
+  .ww-seat { min-width: 62px; min-height: 69px; }
+  .ww-center > span { flex-basis: min(27vw, 94px); }
+  .ww-row { gap: 7px; }
+  .ww-night { min-height: 122px; }
+}
+@media (min-width: 760px) {
+  .ww-stage { padding-top: 14px; padding-bottom: 24px; }
+  .ww-panel, .ww-result { border-radius: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ww-stage > * { animation: none; }
+  .ww-seat { transition: none; }
+}

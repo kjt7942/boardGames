@@ -124,7 +124,7 @@ function draw(){
   const tg=new Set(targets()),myTurn=S.turn===me&&!S.pending.length&&!S.over,head=S.pending[0];
   const board=S.slots.map((s,i)=>{const {r,c}=E.CELLS[i],tr=E.TILE_TR[s.id],pw=S.pawns.map((w,p)=>w.at===i?p:-1).filter(p=>p>=0);
     return `<div class="fi-tile ${tg.has(i)?"can ":""}${ui.from===i||ui.sel===i?"sel ":""}${fxSlots[i]||""}${s.st===1?" hot":""}" data-s="${i}" data-tile="${s.id}" data-st="${s.st}"${tr?` data-tr="${tr}"`:""} style="grid-column:${c+1};grid-row:${r+1}">
-    <div class="art"></div><div class="nm">${E.TILES[s.id]}</div><div class="pawns">${pw.map(p=>`<span class="fi-pawn${p===me?" me":""}${isBot(p)?" bot":""}" data-role="${S.pawns[p].role}" data-p="${p}" title="${esc(names[p])}"></span>`).join("")}</div></div>`}).join("");
+    <div class="art"></div><div class="nm">${E.TILES[s.id]}</div><div class="fi-pawns">${pw.map(p=>`<span class="fi-pawn${p===me?" me":""}${isBot(p)?" bot":""}" data-role="${S.pawns[p].role}" data-p="${p}" title="${esc(names[p])}"></span>`).join("")}</div></div>`}).join("");
   const water=Array.from({length:10},(_,k)=>`<div class="lv${S.level===k+1?" cur":""}${k===9?" skull":""}" data-lv="${k+1}">${k===9?"💀":k+1}</div>`).join("");
   const treas=TR.map((t,k)=>`<div class="fi-tr${S.got[k]?" got":""}" data-tr="${t}" title="${E.TR_NAME[t]}"></div>`).join("");
   const players=S.pawns.map((w,p)=>`<div class="fi-player${S.turn===p?" turn":""}${p===me?" me":""}${isBot(p)?" bot":""}${isBot(p)&&E.waitingOn(S)===p&&!S.over?" thinking":""}"><div class="fi-port" data-role="${w.role}">${isBot(p)?`<span class="fi-bot"></span>`:""}</div><div class="nm">${nm(p)}</div><div class="rl">${E.ROLES[w.role].name}</div>
