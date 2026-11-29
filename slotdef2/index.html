@@ -35,7 +35,7 @@ const TNAME={crit:"치명",pierce:"관통",guard:"수호",splash:"범위",thorns
 const TIMG={crit:"crit",pierce:"pierce",guard:"guard",splash:"splash",thorns:"thorns",swift:"swift",aura:"guard",heal:"vamp"};
 const imgTag=(src,emo,cls)=>`<img class="${cls||"spr"}" src="${src}" alt="" onerror="this.outerHTML='<span class=&quot;emo&quot;>${emo}</span>'">`;
 const unitKey=u=>u.cls+(u.evo&&u.cls!=="pr"?"_"+u.evo:"");
-const AV="4";
+const AV="5";
 const unitImg=(u,cls)=>imgTag(`img/units/${unitKey(u)}.webp?v=${AV}`,EMO[u.cls],cls);
 const enemyImg=(id,cls)=>imgTag(`img/enemies/${id}.webp?v=${AV}`,EMO[id],cls);
 const sheetOK={},sheetTry={};
