@@ -16,7 +16,7 @@ const PKUI=PK.shell({title:"슬롯 디펜스 2",icon:"🎰",color:"#c9993a",tagl
  modes:[{v:"solo",label:"🤖 혼자 / 컴퓨터 동료"},{v:"online",label:"🌐 온라인"}],
  options:[{id:"optN",key:"n",label:"컴퓨터 동료",values:[0,1,2,3].map(n=>({v:n,label:n?n+"명":"없음"})),def:0,modes:["solo"],num:true}],
  rules:["<b>목표</b>: 10웨이브 동안 몰려오는 적을 막아 <b>성(♥ 생명)</b>을 지키세요. 생명은 모두가 함께 써요. 5웨이브는 <b>심판관</b>, 10웨이브는 <b>마왕</b>! 이 둘에게 성이 뚫리면 생명이 남아 있어도 바로 패배예요.",
-  "<b>슬롯 🎰</b>: 골드로 스핀하면 3x3 칸이 돌아가요. 같은 심볼 3개가 <b>가로·세로·대각선</b> 한 줄을 이루면 그 클래스 병사가 1명 소환돼요. 9칸이 모두 같으면 <b>잭팟</b>(프리즘 기사)!",
+  "<b>슬롯 🎰</b>: 골드로 스핀하면 3x3 칸이 돌아가요. 같은 심볼 3개가 <b>가로·세로·대각선</b> 한 줄을 이루면 그 클래스 병사가 1명 소환돼요. 줄이 여러 개 맞으면 그만큼 소환! <b>🃏 조커</b>는 어떤 심볼로도 쳐 줘요. 9칸이 모두 같으면 <b>잭팟</b>(프리즘 기사)!",
   "<b>넛지 ↕</b>: 아깝게 빗나갔을 때, 웨이브마다 한 번 세로줄 하나를 한 칸 밀어 줄을 맞출 수 있어요.",
   "<b>배치</b>: 전장에서 병사를 끌어 위치를 정해요. 탱커는 앞에, 궁수·마법사는 뒤에 두세요.",
   "<b>흡수 ⚗️</b>: 병사를 선택해 다른 병사를 <b>흡수</b>시키면 레벨이 올라가고 특성을 물려받아요. LV5가 되면 <b>전직</b>(2갈래 중 선택)!",
@@ -121,6 +121,7 @@ function draw(){
   app.innerHTML=`<div class="s2-wrap">${hud(S,P,false)}
   <div class="col1"><div class="s2-cab"><div class="s2-grid">${cells}</div><button class="s2-lever" id="s2Lever" ${dis||(!free&&P.gold<cost)?"disabled":""} aria-label="레버"></button></div>
   ${ng}
+  <div class="s2-hint">🃏 <b>조커</b>는 어떤 심볼로도 인정돼요 · 빛나는 줄마다 병사 1명 소환</div>
   <div class="s2-btns"><button class="s2-btn gold" id="s2Spin" ${dis||(!free&&P.gold<cost)?"disabled":""}>🎰 스핀<small>${free?"무료 "+free:"💰 "+cost}</small></button>
    <button class="s2-btn purple" id="s2Nudge" ${dis||nl<=0?"disabled":""}>↕ 넛지<small>${nl}/${E.nudgeMax(P)}</small></button>
    <button class="s2-btn red" id="s2Go" ${dis?"disabled":""}>${committed?"⏳ 대기 중":"⚔️ 전투 시작"}</button></div>
@@ -167,10 +168,10 @@ function showResult(r){
   winLines=[];
   if(r&&r.lines&&r.lines.length)r.lines.forEach(l=>E.LINES[l.li].forEach(i=>{if(winLines.indexOf(i)<0)winLines.push(i)}));
   if(r&&r.jack>=0){winLines=[0,1,2,3,4,5,6,7,8]}
-  const n=r&&r.got?r.got.filter(g=>g.cls).length:0;
+  const gs=r&&r.got?r.got.filter(g=>g.cls):[],n=gs.length,nms=gs.map(g=>g.cls==="pr"?E.PRISM.name:CL[g.cls].name).join("·");
   setTimeout(()=>{
     if(r&&r.jack>=0){try{FX.banner("💎 잭팟! 프리즘 기사!","#ffd24d");FX.confetti()}catch(e){}snd("relic",1)}
-    else if(n){try{FX.banner("⚔️ 병사 "+n+"명 소환!","#ffd24d")}catch(e){}snd("merge",1)}
+    else if(n){try{FX.banner("⚔️ "+nms+" 소환!","#ffd24d")}catch(e){}snd("merge",1)}
     draw();
   },300+2*130+2*70+330);
 }
