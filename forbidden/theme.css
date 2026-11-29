@@ -1,0 +1,172 @@
+/* 금지된 섬 — warm map colors over a deep tropical sea. */
+body.fi {
+  --fi-ink: var(--bg-ink, #fff7e5);
+  --fi-muted: var(--bg-muted, #c6c5bc);
+  --fi-surface: var(--bg-surface, #193443);
+  --fi-raised: var(--bg-raised, #244653);
+  --fi-line: var(--bg-line, #45616a);
+  --fi-gold: var(--bg-accent, #f2cf82);
+  --fi-shadow: var(--bg-shadow, 0 18px 55px #071a2690);
+  min-height: 100dvh; margin: 0; color: var(--fi-ink); background: #143b50;
+  font-family: var(--bg-font, system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif);
+  -webkit-tap-highlight-color: transparent;
+}
+.fi-stage {
+  position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(190px, 1fr) minmax(300px, min(74dvh, 680px)) minmax(190px, 1fr);
+  grid-auto-rows: max-content; align-content: start; align-items: start; gap: clamp(8px, 1.5vw, 18px);
+  box-sizing: border-box; min-height: 100dvh; width: 100%; max-width: 1600px; margin: auto;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background: #174459 url("img/sea_bg.webp") center / cover fixed;
+}
+.fi-stage::before { position: fixed; z-index: -1; inset: 0; background: linear-gradient(145deg,#14384e66,#0c293aba); content: ""; pointer-events: none; }
+.fi-title,.fi-sub,.fi-toast,.fi-overlay,.fi-result { grid-column: 1 / -1; }
+.fi-title { margin: 2px 0 0; color: #fff4da; text-align: center; font-size: clamp(1.45rem, 5vw, 2.3rem); line-height: 1.12; letter-spacing: -.045em; text-shadow: 0 3px 20px #092438b5; }
+.fi-sub { margin: -4px 0 2px; color: #e0e1d6; text-align: center; font-size: clamp(.82rem, 2.6vw, 1rem); }
+.fi-panel { box-sizing: border-box; min-width: 0; padding: clamp(12px, 2vw, 18px); border: 1px solid #e6d19b33; border-radius: 18px; background: #163344df; box-shadow: var(--fi-shadow); backdrop-filter: blur(12px); }
+.fi-panel:has(.fi-players) { grid-column: 1; grid-row: 3 / span 4; }
+.fi-panel:has(.fi-water),.fi-panel:has(.fi-treasures),.fi-panel:has(.fi-log) { grid-column: 3; }
+.fi-btn { display: inline-flex; box-sizing: border-box; min-width: 44px; min-height: 46px; align-items: center; justify-content: center; gap: 7px; padding: 10px 16px; border: 1px solid transparent; border-radius: 12px; background: var(--fi-gold); color: #2e291e; font: inherit; font-size: .96rem; font-weight: 750; line-height: 1.15; cursor: pointer; touch-action: manipulation; transition: filter .16s ease, transform .16s ease, background .16s ease; }
+.fi-btn.ghost { border-color: #ffffff26; background: #244653; color: var(--fi-ink); }
+.fi-btn:disabled { opacity: .48; cursor: not-allowed; }
+.fi-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 9px; }
+.fi-overlay { position: fixed; z-index: 40; inset: 0; display: grid; place-items: center; box-sizing: border-box; padding: max(14px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); background: #071b28d9; backdrop-filter: blur(8px); animation: fi-fade .24s ease both; }
+.fi-overlay > * { width: min(100%, 720px); max-height: 100%; overflow: auto; }
+.fi-log { max-height: min(35vh, 310px); overflow: auto; padding: 7px 12px; border: 1px solid #ffffff19; border-radius: 12px; background: #0c2736a8; scrollbar-width: thin; }
+.fi-log .ln { padding: 7px 2px; border-bottom: 1px solid #ffffff14; color: var(--fi-muted); font-size: .83rem; }
+.fi-log .ln:last-child { border: 0; }
+.fi-log .ln.new { color: #fff1cb; animation: fi-new .35s ease-out both; }
+.fi-toast { z-index: 30; justify-self: center; width: fit-content; max-width: min(90vw, 540px); padding: 10px 16px; border: 1px solid #f2d08575; border-radius: 99px; background: #193c4b; color: #fff2cf; box-shadow: var(--fi-shadow); text-align: center; font-weight: 700; animation: fi-toast-in .22s ease-out both; }
+
+.fi-board {
+  position: relative; grid-column: 2; grid-row: 3 / span 5; display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); grid-template-rows: repeat(6,minmax(0,1fr));
+  gap: clamp(2px, .58vw, 7px); box-sizing: border-box; width: min(100%, 74dvh, 46vw); aspect-ratio: 1; justify-self: center; align-self: start; padding: clamp(5px,1vw,10px);
+  overflow: hidden; border: 1px solid #dbcfab68; border-radius: clamp(12px, 2vw, 22px); background: #1c6276 url("img/sea_bg.webp") center / cover; box-shadow: 0 18px 50px #061b2bb0, inset 0 0 0 3px #f4dfad20;
+}
+.fi-board::before { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(145deg,#5dc4c229,#0a344559); content: ""; pointer-events: none; }
+.fi-tile { position: relative; z-index: 1; min-width: 0; min-height: 0; overflow: hidden; border: 1px solid #f5e5b181; border-radius: clamp(4px, .9vw, 10px); background: #2e8492; box-shadow: 0 3px 7px #0c263866; transition: filter .2s, transform .2s, opacity .3s, box-shadow .2s; }
+.fi-tile .art { position: absolute; inset: 0; background-color: #55a5a5; background-position: center; background-size: cover; transition: filter .2s, transform .3s; }
+.fi-tile .nm { position: absolute; z-index: 2; right: 1px; bottom: 1px; left: 1px; overflow: hidden; padding: 2px 2px 3px; border-radius: 0 0 6px 6px; background: #102a35d9; color: #fff4dc; font-size: clamp(6px, .77vw, 11px); font-weight: 760; line-height: 1.15; text-align: center; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 2px #16202b; }
+.fi-tile[data-st="1"] .art { filter: saturate(.78) hue-rotate(12deg) brightness(.82); }
+.fi-tile[data-st="1"]::after { position: absolute; z-index: 1; inset: 0; background: linear-gradient(155deg,#bde9e754,#3cafd266 65%,#164d8077); content: ""; pointer-events: none; }
+.fi-tile[data-st="2"] { visibility: hidden; opacity: 0; pointer-events: none; }
+.fi-tile.sel { z-index: 4; outline: 3px solid #fff0a5; outline-offset: 1px; box-shadow: 0 0 0 4px #d89242a8, 0 0 20px #ffe198; transform: scale(1.07); }
+.fi-tile.can { z-index: 3; cursor: pointer; box-shadow: 0 0 0 2px #a4edb1, 0 0 17px #7fe8b7; animation: fi-can 1.45s ease-in-out infinite alternate; }
+.fi-tile.hot { z-index: 2; box-shadow: 0 0 0 2px #ff9666, 0 0 17px #f15d57b5; animation: fi-hot .8s ease-in-out infinite alternate; }
+.fi-tile.flooding { animation: fi-flood .55s ease-out both; }
+.fi-tile.sinking { z-index: 3; animation: fi-sink .62s ease-in forwards; }
+.fi-tile.shored { box-shadow: inset 0 0 0 3px #d2eee7, 0 0 14px #7ae0cd; }
+.fi-tile[data-tile="breakers_bridge"] .art { background-image: url("img/tile_breakers_bridge.webp"); }
+.fi-tile[data-tile="bronze_gate"] .art { background-image: url("img/tile_bronze_gate.webp"); }
+.fi-tile[data-tile="cave_embers"] .art { background-image: url("img/tile_cave_embers.webp"); }
+.fi-tile[data-tile="cave_shadows"] .art { background-image: url("img/tile_cave_shadows.webp"); }
+.fi-tile[data-tile="cliffs"] .art { background-image: url("img/tile_cliffs.webp"); }
+.fi-tile[data-tile="copper_gate"] .art { background-image: url("img/tile_copper_gate.webp"); }
+.fi-tile[data-tile="coral_palace"] .art { background-image: url("img/tile_coral_palace.webp"); }
+.fi-tile[data-tile="crimson_forest"] .art { background-image: url("img/tile_crimson_forest.webp"); }
+.fi-tile[data-tile="dunes"] .art { background-image: url("img/tile_dunes.webp"); }
+.fi-tile[data-tile="fools_landing"] .art { background-image: url("img/tile_fools_landing.webp"); }
+.fi-tile[data-tile="gold_gate"] .art { background-image: url("img/tile_gold_gate.webp"); }
+.fi-tile[data-tile="howling_garden"] .art { background-image: url("img/tile_howling_garden.webp"); }
+.fi-tile[data-tile="iron_gate"] .art { background-image: url("img/tile_iron_gate.webp"); }
+.fi-tile[data-tile="lost_lagoon"] .art { background-image: url("img/tile_lost_lagoon.webp"); }
+.fi-tile[data-tile="misty_marsh"] .art { background-image: url("img/tile_misty_marsh.webp"); }
+.fi-tile[data-tile="observatory"] .art { background-image: url("img/tile_observatory.webp"); }
+.fi-tile[data-tile="phantom_rock"] .art { background-image: url("img/tile_phantom_rock.webp"); }
+.fi-tile[data-tile="silver_gate"] .art { background-image: url("img/tile_silver_gate.webp"); }
+.fi-tile[data-tile="temple_moon"] .art { background-image: url("img/tile_temple_moon.webp"); }
+.fi-tile[data-tile="temple_sun"] .art { background-image: url("img/tile_temple_sun.webp"); }
+.fi-tile[data-tile="tidal_palace"] .art { background-image: url("img/tile_tidal_palace.webp"); }
+.fi-tile[data-tile="twilight_hollow"] .art { background-image: url("img/tile_twilight_hollow.webp"); }
+.fi-tile[data-tile="watchtower"] .art { background-image: url("img/tile_watchtower.webp"); }
+.fi-tile[data-tile="whispering_garden"] .art { background-image: url("img/tile_whispering_garden.webp"); }
+
+.fi-pawns { position: absolute; z-index: 4; top: 2px; left: 2px; display: flex; flex-wrap: wrap; gap: 1px; max-width: 90%; }
+.fi-pawn { display: block; width: clamp(12px, 1.65vw, 23px); aspect-ratio: 1; border: 2px solid var(--pawn-color,#e05e57); border-radius: 50%; background-color: #183645; background-position: center; background-size: cover; box-shadow: 0 1px 4px #061721cc; }
+.fi-pawn[data-p="0"] { --pawn-color: #ef685f; }
+.fi-pawn[data-p="1"] { --pawn-color: #55a5ef; }
+.fi-pawn[data-p="2"] { --pawn-color: #62c67b; }
+.fi-pawn[data-p="3"] { --pawn-color: #f0c64e; }
+.fi-pawn[data-role="pilot"],.fi-port[data-role="pilot"] { background-image: url("img/role_pilot.webp"); }
+.fi-pawn[data-role="navigator"],.fi-port[data-role="navigator"] { background-image: url("img/role_navigator.webp"); }
+.fi-pawn[data-role="engineer"],.fi-port[data-role="engineer"] { background-image: url("img/role_engineer.webp"); }
+.fi-pawn[data-role="diver"],.fi-port[data-role="diver"] { background-image: url("img/role_diver.webp"); }
+.fi-pawn[data-role="messenger"],.fi-port[data-role="messenger"] { background-image: url("img/role_messenger.webp"); }
+.fi-pawn[data-role="explorer"],.fi-port[data-role="explorer"] { background-image: url("img/role_explorer.webp"); }
+.fi-pawn.hop { animation: fi-hop .42s cubic-bezier(.2,.7,.3,1.2); }
+.fi-pawn.me { outline: 2px solid #fff1b3; outline-offset: 1px; }
+.fi-port { display: block; flex: 0 0 auto; width: 44px; aspect-ratio: 1; border: 3px solid #dec891; border-radius: 50%; background-color: #244451; background-position: center; background-size: cover; box-shadow: 0 3px 9px #07151d99; }
+.fi-player { display: grid; grid-template-columns: 48px minmax(0,1fr); align-items: center; gap: 5px 9px; margin: 5px 0; padding: 8px; border: 1px solid #ffffff18; border-radius: 13px; background: #ffffff08; }
+.fi-player.turn { border-color: #f1d086; background: #c1944b24; box-shadow: 0 0 0 1px #edcb7d33; }
+.fi-player.me .fi-port { border-color: #fff1b3; }
+.fi-player.gone { opacity: .45; filter: grayscale(1); }
+.fi-player .nm { font-weight: 760; }
+.fi-player .rl { color: var(--fi-muted); font-size: .78rem; }
+.fi-player .acts { grid-column: 2; display: flex; gap: 5px; }
+.fi-player .dot { width: 10px; height: 10px; border: 1px solid #e2d0a5; border-radius: 50%; background: #162c37; }
+.fi-player .dot.on { background: #f0cf7e; box-shadow: 0 0 8px #f0cf7e99; }
+.fi-player .hand { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
+.fi-card { --card-edge: #d2b977; position: relative; display: flex; min-width: 0; flex: 0 0 auto; width: clamp(76px, 10vw, 130px); aspect-ratio: 5 / 7; align-items: end; overflow: hidden; border: 2px solid var(--card-edge); border-radius: 10px; background-color: #d8c394; background-position: center; background-size: cover; box-shadow: 0 5px 13px #06192380; cursor: pointer; transition: transform .18s ease, box-shadow .18s ease; }
+.fi-card[data-c="earth"] { background-image: url("img/card_earth.webp"); --card-edge: #69aa72; }
+.fi-card[data-c="fire"] { background-image: url("img/card_fire.webp"); --card-edge: #e97856; }
+.fi-card[data-c="wind"] { background-image: url("img/card_wind.webp"); --card-edge: #8bd0d0; }
+.fi-card[data-c="ocean"] { background-image: url("img/card_ocean.webp"); --card-edge: #57a9d0; }
+.fi-card[data-c="heli"] { background-image: url("img/card_heli.webp"); }
+.fi-card[data-c="sand"] { background-image: url("img/card_sand.webp"); }
+.fi-card[data-c="water"] { background-image: url("img/card_water.webp"); }
+.fi-card[data-c="back"] { background-image: url("img/card_back_treasure.webp"); }
+.fi-card[data-c="back"].flood { background-image: url("img/card_back_flood.webp"); }
+.fi-card.sel { transform: translateY(-7px); box-shadow: 0 0 0 2px #fff0a7, 0 10px 24px #0b1d29; }
+.fi-card.mini { width: 42px; border-width: 1px; border-radius: 5px; }
+.fi-hand { display: flex; min-width: 0; max-width: 100%; gap: clamp(5px, 1vw, 12px); overflow-x: auto; overflow-y: hidden; padding: 9px 3px 13px; scrollbar-width: thin; }
+.fi-hand .fi-card { width: clamp(78px, 12vw, 136px); }
+.fi-deck { position: relative; display: inline-grid; width: 58px; aspect-ratio: 5/7; place-items: end center; border: 2px solid #ebd69a; border-radius: 9px; background-position: center; background-size: cover; box-shadow: 3px 4px 0 #102d3b, 6px 7px 0 #0e2532; }
+.fi-deck.flood { background-image: url("img/card_back_flood.webp"); }
+.fi-deck.treasure { background-image: url("img/card_back_treasure.webp"); }
+.fi-deck .cnt { min-width: 24px; margin-bottom: -8px; padding: 3px 6px; border-radius: 99px; background: #f1d28c; color: #253440; font-size: .75rem; font-weight: 850; text-align: center; }
+.fi-water { display: flex; align-items: center; gap: 9px; }
+.fi-water .draws { color: #f2daa4; font-size: .82rem; font-weight: 700; }
+.fi-water:has(.lv) { flex-direction: column; }
+.fi-water .lv { position: relative; display: block; width: 100%; min-height: 18px; border: 1px solid #a9d5d341; border-radius: 5px; background: #0d2938b0; }
+.fi-water .lv.cur { border-color: #ffdd8a; background: linear-gradient(90deg,#efb957,#c87746); box-shadow: 0 0 12px #f5c76a90; }
+.fi-water .lv.skull::after { content: "☠"; position: absolute; inset: 0; color: #ffe8b6; font-size: 14px; line-height: 17px; text-align: center; }
+.fi-water:has(.lv) .draws { order: -1; }
+.fi-treasures { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
+.fi-tr { display: grid; min-height: 56px; place-items: end center; border: 1px solid #d8ca9a44; border-radius: 10px; background-color: #234653; background-position: center 34%; background-size: 52px; background-repeat: no-repeat; color: #eee4c9; font-size: .68rem; font-weight: 700; text-align: center; text-shadow: 0 1px 2px #10242c; }
+.fi-tr[data-tr="earth"] { background-image: url("img/treasure_earth.webp"); }
+.fi-tr[data-tr="fire"] { background-image: url("img/treasure_fire.webp"); }
+.fi-tr[data-tr="wind"] { background-image: url("img/treasure_wind.webp"); }
+.fi-tr[data-tr="ocean"] { background-image: url("img/treasure_ocean.webp"); }
+.fi-tr:not(.got) { filter: grayscale(.9) brightness(.55); }
+.fi-tr.got { border-color: #f3d282; box-shadow: inset 0 0 0 1px #f3d28288, 0 0 16px #f3d28277; }
+.fi-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
+.fi-acts .fi-btn.on { border-color: #fff0b3; background: #f2d28b; box-shadow: 0 0 0 2px #f2d28b66, 0 0 17px #f2d28b77; }
+.fi-hint { color: #ece1c5; text-align: center; font-size: .87rem; line-height: 1.4; }
+.fi-result { justify-self: center; width: min(100%, 760px); padding: clamp(16px, 4vw, 32px); border: 1px solid #e9cf8b55; border-radius: 20px; background: #163544ed; box-shadow: var(--fi-shadow); text-align: center; animation: fi-result .5s cubic-bezier(.2,.9,.3,1.2) both; }
+.fi-result.win { border-color: #aedc9b; }
+.fi-result.lose { border-color: #e4856c; }
+.fi-result.win::before { content: "✦  ✦  ✦"; display: block; color: #f1d487; letter-spacing: .8em; }
+
+@keyframes fi-can { from { box-shadow: 0 0 4px #7fe8b788; } to { box-shadow: 0 0 18px #7fe8b7; } }
+@keyframes fi-hot { from { filter: saturate(1); } to { filter: saturate(1.4) brightness(1.13); } }
+@keyframes fi-flood { 0% { filter: none; } 45% { filter: saturate(.6) brightness(1.18); } 100% { filter: saturate(.78) hue-rotate(12deg) brightness(.82); } }
+@keyframes fi-sink { 0% { opacity: 1; transform: scale(1) rotate(0); } 55% { opacity: .8; transform: scale(.88) rotate(4deg); } 100% { opacity: 0; transform: scale(.35) rotate(-9deg); } }
+@keyframes fi-hop { 0%,100% { transform: translateY(0); } 45% { transform: translateY(-14px) scale(1.12); } }
+@keyframes fi-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fi-new { from { opacity: .35; transform: translateX(7px); } to { opacity: 1; transform: none; } }
+@keyframes fi-toast-in { from { opacity: 0; transform: translateY(9px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes fi-result { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
+@media (hover:hover) { .fi-btn:not(:disabled):hover { filter: brightness(1.1); transform: translateY(-1px); } .fi-card:hover { transform: translateY(-4px); } }
+@media (max-width: 760px) {
+  .fi-stage { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 9px; }
+  .fi-title,.fi-sub,.fi-toast,.fi-overlay,.fi-result,.fi-board,.fi-acts,.fi-hand { grid-column: 1 / -1; }
+  .fi-board { grid-row: auto; width: min(100%, 92vw, 70dvh); }
+  .fi-panel:has(.fi-players),.fi-panel:has(.fi-water),.fi-panel:has(.fi-treasures),.fi-panel:has(.fi-log) { grid-column: 1 / -1; grid-row: auto; }
+  .fi-panel:has(.fi-players) { display: grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap: 4px 8px; }
+  .fi-water:has(.lv) { display: grid; grid-template-columns: repeat(10,minmax(0,1fr)); flex-direction: row; align-items: end; }
+  .fi-water:has(.lv) .draws { grid-column: 1 / -1; }
+  .fi-water .lv { min-height: 28px; }
+  .fi-tile .nm { font-size: clamp(6px, 1.7vw, 10px); }
+  .fi-pawn { width: clamp(12px, 3.5vw, 19px); }
+}
+@media (max-width: 380px) { .fi-stage { padding-inline: 8px; } .fi-board { width: min(100%, 94vw, 64dvh); gap: 2px; padding: 5px; } .fi-panel { padding: 10px; } .fi-tile .nm { font-size: 6px; } }
+@media (prefers-reduced-motion: reduce) { .fi *, .fi *::before, .fi *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; } }

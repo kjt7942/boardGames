@@ -166,6 +166,56 @@
     return S;
   }
 
+
+  // ── 컴퓨터 플레이어(혼자 연습용) ──
+  const pickOne = (r, a) => a.length ? a[Math.floor(r() * a.length)] : -1;
+  const others = (S, p) => [...Array(S.np).keys()].filter(q => q !== p);
+  function botAction(S, i, p, r) {
+    const role = S.steps[i];
+    if (role === "werewolf") return { c: Math.floor(r() * 3) };
+    if (role === "seer") return r() < 0.7 ? { t: pickOne(r, others(S, p)) } : (() => { const a = Math.floor(r() * 3), b = (a + 1 + Math.floor(r() * 2)) % 3; return { c: [a, b] }; })();
+    if (role === "robber") return { t: pickOne(r, others(S, p)) };
+    if (role === "troublemaker") { const o = others(S, p), a = pickOne(r, o); return { a, b: pickOne(r, o.filter(q => q !== a)) }; }
+    if (role === "drunk") return { c: Math.floor(r() * 3) };
+    return { skip: 1 };
+  }
+  // 이 플레이어가 아는 정보로 본 "현재 역할"과 확실히 아는 늑대/동료
+  function botKnowledge(S, p) {
+    let cur = S.orig[p]; const wolves = new Set(), friends = new Set();
+    S.info[p].forEach(x => {
+      if (x.k === "wolves") x.list.forEach(q => wolves.add(q));
+      if (x.k === "masons") x.list.forEach(q => friends.add(q));
+      if (x.k === "player" && x.role === "werewolf") wolves.add(x.t);
+      if (x.k === "robbed") { cur = x.role; if (x.role === "werewolf") wolves.add(x.t); }
+      if (x.k === "final") cur = x.role;
+    });
+    const wolfTeam = cur === "werewolf" || cur === "minion";
+    if (wolfTeam) { wolves.forEach(q => friends.add(q)); }
+    return { cur, wolves, friends, wolfTeam };
+  }
+  function botVote(S, p, r) {
+    const K = botKnowledge(S, p), o = others(S, p);
+    if (K.wolfTeam) { const c = o.filter(q => !K.friends.has(q) && !K.wolves.has(q)); return pickOne(r, c.length ? c : o); }
+    const known = o.filter(q => K.wolves.has(q)); if (known.length) return known[0];
+    const c = o.filter(q => !K.friends.has(q)); return pickOne(r, c.length ? c : o);
+  }
+  // 낮에 하는 말(진실 또는 거짓)
+  function botClaim(S, p, r) {
+    const K = botKnowledge(S, p), orig = S.orig[p], liar = K.wolfTeam || orig === "tanner" && r() < 0.5;
+    if (liar) {
+      const pool = ["villager", "seer", "robber", "troublemaker", "insomniac", "drunk"].filter(x => S.deck.includes(x));
+      const role = pickOne2(r, pool.length ? pool : ["villager"]);
+      const o = others(S, p);
+      if (role === "seer") return { role, d: { k: "player", t: pickOne(r, o), role: "villager" } };
+      if (role === "robber") return { role, d: { k: "robbed", t: pickOne(r, o), role: "villager" } };
+      return { role, d: role === "troublemaker" ? { k: "swapped", a: pickOne(r, o), b: pickOne(r, o) } : null };
+    }
+    const info = S.info[p].filter(x => x.k !== "done");
+    const d = info.find(x => ["player", "robbed", "swapped", "final", "center", "drunk"].includes(x.k)) || null;
+    return { role: orig, d };
+  }
+  function pickOne2(r, a) { return a[Math.floor(r() * a.length)]; }
+
   /** 지금 이 단계에서 아직 행동을 안 한(기다려야 할) 플레이어 */
   function pendingActors(S) {
     if (S.phase !== "night") return [];
@@ -173,5 +223,5 @@
     return awake(S, role).filter(p => needsAction(S, role, p) && !S.info[p].some(x => x.k === "done") && !S.gone[p]);
   }
 
-  return { ROLES, TEAM, DECK_ORDER, MIN_PLAYERS, MAX_PLAYERS, NIGHT_ORDER, deckFor, build, enter, act, skip, needsAction, awake, tally, resolve, replay, pendingActors, rng };
+  return { ROLES, TEAM, DECK_ORDER, MIN_PLAYERS, MAX_PLAYERS, NIGHT_ORDER, deckFor, build, enter, act, skip, needsAction, awake, tally, resolve, replay, pendingActors, rng, botAction, botVote, botClaim };
 });

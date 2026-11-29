@@ -254,6 +254,9 @@ const GAMES=[
   {path:"werewolf/",cat:"추리",img:"img/th_werewolf.webp",ban:"img/ban_werewolf.webp",icon:"🐺",name:"한밤의 늑대인간",sub:"One Night Werewolf · 온라인 전용",color:"#7c5cff",
    desc:"밤 사이 카드가 몰래 바뀌어요. 능력으로 단서를 모으고, 토론과 투표로 늑대인간을 찾아내세요.",
    tags:["온라인 🌐","3~10인","추리","토론","10분"]},
+  {path:"forbidden/",cat:"협동",img:"img/th_forbidden.webp",ban:"img/ban_forbidden.webp",icon:"🏝️",name:"금지된 섬",sub:"Forbidden Island · 협동 온라인",color:"#2fb7a3",
+   desc:"가라앉는 섬에서 4가지 보물을 모아 다 함께 헬리콥터로 탈출하세요. 모두 이기거나 모두 지는 협동 게임!",
+   tags:["온라인 🌐","2~4인","협동","30분"]},
   {path:"memory/",cat:"추리",img:"img/th_memory.webp",ban:"img/ban_memory.webp",icon:"🐾",name:"짝 맞추기",sub:"Memory Match",color:"#ff8a5c",
    desc:"같은 그림 두 장을 찾아라! 기억력으로 겨루는 카드 뒤집기.",
    tags:["1인 가능 🤖","온라인 🌐","1~4인","기억력","10분"]},
@@ -290,7 +293,7 @@ car.addEventListener("pointerdown",e=>{if(e.pointerType!=="mouse"||innerWidth>=7
 // 더 많은 게임
 $("#strip").innerHTML=GAMES.filter(g=>!FEAT.includes(g)).concat(FEAT.slice(1,4)).map(g=>`<a class="tile" href="${g.path}" style="--c:${g.color}">${art(g)}<span class="lbl"><i>▶</i>${g.name}</span></a>`).join("");
 // 전체
-const CATS=["전체","보드","카드","화투","추리"];let cat="전체";
+const CATS=["전체","보드","카드","화투","추리","협동"];let cat="전체";
 function grid(){
   $("#chips").innerHTML=CATS.map(c=>`<button class="${c===cat?"on":""}" data-c="${c}">${{전체:"✨",보드:"♟️",카드:"🃏",화투:"🎴",추리:"🧠"}[c]} ${c}</button>`).join("");
   $("#grid").innerHTML=GAMES.filter(g=>cat==="전체"||g.cat===cat).map(g=>`<a class="card" href="${g.path}" style="--c:${g.color}"><div class="ci">${g.img?`<img src="${g.img}" alt="">`:g.icon}</div><div><b>${g.name}</b><p>${g.desc}</p><div class="tg"><span>${pl(g)}</span>${g.online===false?"<span>👥 한 기기</span>":"<span>🤖 혼자</span><span>🌐 온라인</span>"}</div></div></a>`).join("");
