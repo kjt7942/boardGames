@@ -15,7 +15,9 @@
     { id: "minhwatu", name: "민화투", category: "화투", thumb: "th_minhwatu", banner: "ban_minhwatu", players: "2–4명", minutes: 10, online: [2, 3, 4], icon: "🎴", description: "같은 달의 패를 맞춰 먹고 광·열·띠·약 점수로 겨뤄요." },
     { id: "matgo", name: "맞고", category: "화투", thumb: "th_matgo", banner: "ban_matgo", players: "2명", minutes: 10, online: [2], icon: "🌸", description: "같은 달의 패를 맞춰 점수를 모으세요. 7점부터 고 또는 스톱을 선택해요." },
     { id: "codebreak", name: "코드 추리", category: "추리", thumb: "th_codebreak", banner: "ban_codebreak", players: "2–4명", minutes: 15, online: [2, 3, 4], icon: "🔐", description: "상대의 숨은 숫자 타일을 추리해 모두 공개시키세요." },
-    { id: "memory", name: "짝 맞추기", category: "추리", thumb: "th_memory", banner: "ban_memory", players: "1–4명", minutes: 10, online: [2, 3, 4], icon: "🐾", description: "같은 그림 두 장을 찾아요. 짝을 맞히면 한 번 더 뒤집을 수 있어요." }
+    { id: "memory", name: "짝 맞추기", category: "추리", thumb: "th_memory", banner: "ban_memory", players: "1–4명", minutes: 10, online: [2, 3, 4], icon: "🐾", description: "같은 그림 두 장을 찾아요. 짝을 맞히면 한 번 더 뒤집을 수 있어요." },
+    { id: "werewolf", name: "한밤의 늑대인간", category: "추리", thumb: "th_werewolf", banner: "ban_werewolf", players: "3–10명", minutes: 10, online: [3, 4, 5, 6, 7, 8, 9, 10], icon: "🌕", description: "밤 사이 카드가 몰래 바뀌어요. 능력으로 단서를 모으고, 토론과 투표로 늑대인간을 찾아내세요." },
+    { id: "forbidden", name: "금지된 섬", category: "협동", thumb: "th_forbidden", banner: "ban_forbidden", players: "2–4명", minutes: 30, online: [2, 3, 4], icon: "🏝️", description: "가라앉는 섬에서 4가지 보물을 모아 다 함께 헬리콥터로 탈출하세요. 모두 이기거나 모두 지는 협동 게임이에요." }
   ];
   window.BGTHEME = { games, image };
 

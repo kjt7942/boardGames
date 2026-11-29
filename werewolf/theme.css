@@ -122,3 +122,48 @@ body.ww {
 @media (max-width: 420px) { .ww-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ww-card { border-radius: 13px; } .ww-seat { min-width: 62px; min-height: 68px; } .ww-panel { border-radius: 16px; } }
 @media (min-width: 760px) { .ww-grid { grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .ww *, .ww *::before, .ww *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+
+/* Shared shell fit: #table owns scrolling; the game content stays in its lane. */
+body.bg-game.ww { min-height: 0; height: 100%; background: #111421 url("img/night_bg.webp") center / cover fixed; color: var(--bg-ink); }
+body.bg-game.ww:has(.ww-stage[data-phase="day"]),
+body.bg-game.ww:has(.ww-stage[data-phase="vote"]),
+body.bg-game.ww:has(.ww-stage[data-phase="result"]) { background-image: url("img/day_bg.webp"); }
+.ww-stage { display: flex; flex: 0 0 auto; flex-direction: column; gap: 10px; box-sizing: border-box; width: 100%; max-width: 1040px; min-height: 0; margin: 0 auto; padding: 0; overflow: visible; background: transparent; }
+.ww-stage::before { content: none; }
+.ww-stage > * { width: 100%; max-width: 100%; margin: 0; }
+.ww-panel { padding: clamp(12px, 2.5vw, 20px); border: 1px solid var(--bg-line, #393d58); border-radius: 14px; background: var(--bg-surface, #191b2c); box-shadow: none; backdrop-filter: none; }
+.ww-panel.prompt { border-color: color-mix(in srgb, var(--cc, #7c5cff) 52%, var(--bg-line, #393d58)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cc, #7c5cff) 24%, transparent); }
+.ww-title { margin: 0 0 8px; font-size: clamp(1.05rem, 3.5vw, 1.55rem); line-height: 1.25; letter-spacing: -.025em; }
+.ww-sub { max-width: 100%; margin: 4px auto 10px; line-height: 1.45; text-wrap: pretty; }
+.ww-row { gap: 8px; }
+.ww-btn { min-height: 44px; border-radius: 10px; }
+.ww-btn.ghost { background: var(--bg-control, #272a42); border-color: var(--bg-line, #393d58); }
+.ww-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 108px), 1fr)); gap: 9px; }
+.ww-card { width: clamp(88px, 25vw, 122px); flex: 0 0 auto; border-radius: 12px; box-shadow: 0 5px 16px #080a1680; }
+.ww-grid > .ww-card, .ww-grid > div > .ww-card { width: 100%; }
+.ww-card .nm { padding: 6px 4px 2px; }
+.ww-card .tag { overflow-wrap: anywhere; }
+.ww-card.mini { width: 56px; min-width: 56px; border-radius: 8px; }
+.ww-seat { min-width: 66px; min-height: 68px; padding: 6px; border: 1px solid var(--bg-line, #393d58); border-radius: 12px; background: var(--bg-raised, #22253a); box-shadow: none; }
+.ww-seat.awake { border-color: #f7d58a; }
+.ww-center { gap: clamp(5px, 2vw, 14px); width: 100%; padding: 8px 0; }
+.ww-center > span { min-width: 0; flex: 0 1 112px; }
+.ww-center > span > .ww-card { width: 100%; }
+.ww-night { width: 100%; min-height: clamp(116px, 18vh, 190px); margin: 0; overflow: hidden; border: 1px solid #f0d08a35; border-radius: 14px; background: linear-gradient(180deg,#1c2440e8,#141a2ce8); }
+.ww-night .moon { top: 4%; width: clamp(54px, 12vw, 88px); }
+.ww-night .step { margin-bottom: 10px; padding: 7px 12px; border-color: #ffffff25; font-size: clamp(.86rem, 2.8vw, 1.05rem); }
+.ww-night .bar { width: min(92%, 620px); align-self: end; }
+.ww-timer { font-size: clamp(2.5rem, 10vw, 4.5rem); }
+.ww-log { max-height: min(32vh, 280px); border-color: #ffffff18; background: #101321; }
+.ww-roster { gap: 5px; }
+.ww-result { width: 100%; padding: clamp(14px, 3vw, 24px); border-radius: 14px; background: var(--bg-surface, #191b2c); box-shadow: none; }
+.ww-vote-arrows .vl { border: 1px solid #ffffff12; background: var(--bg-raised, #22253a); }
+@media (max-width: 420px) {
+  .ww-stage { gap: 8px; }
+  .ww-panel { padding: 11px; border-radius: 13px; }
+  .ww-card { width: clamp(82px, 25vw, 100px); border-radius: 10px; }
+  .ww-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 92px), 1fr)); gap: 7px; }
+  .ww-center > span { flex-basis: 27vw; max-width: 94px; }
+  .ww-seat { min-width: 60px; min-height: 64px; }
+  .ww-night { min-height: 112px; }
+}

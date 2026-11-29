@@ -6,54 +6,42 @@
 <link rel="stylesheet" href="../theme.css"><link rel="stylesheet" href="theme.css">
 </head>
 <body class="fi">
-<div id="app" class="fi-stage" data-phase="lobby"></div>
-<script src="../fx.js"></script><script src="../firebase-config.js"></script><script src="../net.js"></script><script src="engine.js"></script><script src="audio.js"></script>
+<script src="../fx.js"></script><script src="../firebase-config.js"></script><script src="../net.js"></script><script src="engine.js"></script><script src="../partykit.js"></script><script src="audio.js"></script>
 <script>
 (()=>{
 "use strict";
-const E=FIE, app=document.getElementById("app"), TR=E.TREASURES;
+const E=FIE, TR=E.TREASURES;
+const PKUI=PK.shell({title:"금지된 섬",icon:"🏝️",color:"#2fb7a3",tagline:"4가지 보물을 모아 다 함께 섬을 탈출하세요 (2~4인 협동)",
+ modes:[{v:"online",label:"🌐 온라인"}],
+ options:[{id:"optLv",key:"lv",label:"난이도",values:[1,2,3,4].map(i=>({v:i,label:["","초보","보통","정예","전설"][i]})),num:true}],
+ rules:["가라앉는 섬에서 <b>4가지 보물</b>(대지의 돌·불의 수정·바람의 석상·대양의 성배)을 모두 얻고, 전원이 <b>바보의 착륙지</b>에 모여 <b>헬리콥터 카드</b>를 쓰면 모두 승리! 모두 이기거나 모두 지는 협동 게임이에요.",
+  "<b>내 차례</b>: 행동 3번 — 이동(인접 타일), 복구(침수 타일 되살리기), 카드 주기(같은 타일 동료에게), 보물 획득(보물 타일에서 같은 보물 카드 4장).",
+  "<b>행동 후</b>: 보물 카드 2장을 뽑고(손패 최대 5장), 수위만큼 침수 카드를 뽑아요. 침수된 타일이 또 뽑히면 <b>가라앉아 사라져요</b>.",
+  "<b>물이 차오른다</b> 카드를 뽑으면 수위가 올라가고 침수 카드가 더 많이 뽑혀요.",
+  "가라앉는 타일 위에 있으면 인접 타일로 헤엄쳐야 해요. 갈 곳이 없으면 패배!",
+  "<b>패배</b>: 바보의 착륙지가 가라앉음 · 아직 못 얻은 보물의 타일 두 곳이 모두 가라앉음 · 수위가 맨 위 · 헤엄칠 곳이 없는 모험가가 생김.",
+  "<b>특수 카드</b>(언제든 사용): 헬리콥터 — 같은 타일의 동료들을 원하는 곳으로 / 모래주머니 — 침수 타일 하나를 복구.",
+  "<b>모험가 능력</b>: 파일럿(턴마다 한 번 어디든 비행) · 항해사(동료를 2칸 이동) · 기술자(복구 2개를 행동 1번에) · 잠수부(침수·침몰 타일 통과) · 전령(멀리서도 카드 전달) · 탐험가(대각선 이동·복구)."],
+ onStart:sel=>{hostLevel=sel.lv;openOnline()},
+ onNew:()=>{const c=ctx;stop();if(c&&c.leave)c.leave()}});
+const app=document.createElement("div");app.id="app";app.className="fi-stage";PKUI.table.appendChild(app);
+function openOnline(){
+  if(!window.BGNet){PKUI.setup();PKUI.note("온라인 모듈을 불러오지 못했어요");return}
+  BGNet.open({game:"forbidden",title:"금지된 섬",sizes:[2,3,4].map(n=>({np:n,label:n+"명"})),onStart:start,onClose:()=>{stop();PKUI.setup()}});
+}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const snd=(n,v)=>{try{FIAudio.play(n,v)}catch(e){}};
 const CNAME={earth:"대지의 돌",fire:"불의 수정",wind:"바람의 석상",ocean:"대양의 성배",heli:"헬리콥터",sand:"모래주머니",water:"물이 차오른다"};
 const LV=["","초보","보통","정예","전설"];
-let ctx=null, me=0, np=0, names=[], S=null, next=0, handled=new Set(), qn=0, ui={}, DATA={}, hostLevel=1, logLines=[], fxSlots={}, lastSig="", seeded=false;
+let winShown=false, ctx=null, me=0, np=0, names=[], S=null, next=0, handled=new Set(), qn=0, ui={}, DATA={}, hostLevel=1, logLines=[], fxSlots={}, lastSig="", seeded=false;
 
 const nm=p=>esc(names[p]||"?");
 const rn=p=>E.ROLES[S.pawns[p].role].name;
 const tname=i=>E.TILES[S.slots[i].id];
 
-// ───── 시작 ─────
-function home(){
-  app.dataset.phase="lobby";
-  app.innerHTML=`<div class="fi-panel"><h1 class="fi-title">🏝️ 금지된 섬</h1><div class="fi-sub">2~4인 협동 · 온라인 · 약 30분</div>
-  <p>가라앉는 섬에서 네 가지 보물을 모두 모아, 다 함께 헬리콥터로 탈출하세요. 모두 이기거나 모두 지는 협동 게임이에요!</p>
-  <div class="fi-row"><label>난이도 <select id="lv">${[1,2,3,4].map(i=>`<option value="${i}" ${i===hostLevel?"selected":""}>${LV[i]}</option>`).join("")}</select></label></div>
-  <div class="fi-row"><button class="fi-btn" id="go">🌐 온라인으로 하기</button><button class="fi-btn ghost" id="rl">📖 규칙</button><button class="fi-btn ghost" id="hm">🏠 게임 목록</button></div>
-  <p class="fi-sub">난이도는 방장이 정한 값이 적용돼요.</p></div>`;
-  document.getElementById("lv").onchange=e=>hostLevel=+e.target.value;
-  document.getElementById("go").onclick=()=>{
-    if(!window.BGNet){alert("온라인 모듈을 불러오지 못했어요");return}
-    BGNet.open({game:"forbidden",title:"금지된 섬",sizes:[2,3,4].map(n=>({np:n,label:n+"명"})),onStart:start,onClose:()=>{stop();home()}});
-  };
-  document.getElementById("rl").onclick=rules;document.getElementById("hm").onclick=()=>location.href="../";
-}
-function rules(){
-  const ov=document.createElement("div");ov.className="fi-overlay";
-  ov.innerHTML=`<div class="fi-panel"><h2 class="fi-title">📖 규칙</h2><ol style="text-align:left;line-height:1.6;padding-left:20px">
-  <li><b>목표</b>: 4가지 보물(대지의 돌·불의 수정·바람의 석상·대양의 성배)을 모두 얻고, 전원이 <b>바보의 착륙지</b>에 모여 <b>헬리콥터 카드</b>를 쓰면 승리!</li>
-  <li><b>내 차례</b>: 행동 3번 — 이동(인접 타일), 복구(침수 타일 되살리기), 카드 주기(같은 타일 동료에게), 보물 획득(보물 타일에서 같은 보물 카드 4장).</li>
-  <li><b>행동 후</b>: 보물 카드 2장을 뽑고(손패 최대 5장), 수위만큼 침수 카드를 뽑아요. 침수된 타일이 또 뽑히면 <b>가라앉아 사라져요</b>.</li>
-  <li><b>물이 차오른다</b> 카드를 뽑으면 수위가 올라가고 침수 카드가 더 많이 뽑혀요.</li>
-  <li>가라앉는 타일 위에 있으면 인접 타일로 헤엄쳐야 해요. 갈 곳이 없으면 패배!</li>
-  <li><b>패배</b>: 바보의 착륙지가 가라앉음 · 아직 못 얻은 보물의 타일 두 곳이 모두 가라앉음 · 수위가 맨 위 · 헤엄칠 곳이 없는 모험가가 생김.</li>
-  <li><b>특수 카드</b>(언제든 사용 가능): 헬리콥터 — 같은 타일의 동료들을 원하는 곳으로 옮겨요 / 모래주머니 — 침수 타일 하나를 복구해요.</li>
-  <li><b>모험가 능력</b>: 파일럿(턴마다 한 번 어디든 비행) · 항해사(동료를 2칸 이동) · 기술자(복구 2개를 행동 1번에) · 잠수부(침수·침몰 타일 통과) · 전령(멀리서도 카드 전달) · 탐험가(대각선 이동·복구).</li></ol><button class="fi-btn" id="c">닫기</button></div>`;
-  document.body.appendChild(ov);ov.querySelector("#c").onclick=()=>ov.remove();
-}
-
 // ───── 동기화: 요청(q) → 방장이 검증 → 로그(L) ─────
 function start(c){
-  ctx=c;me=c.me;np=c.np;names=c.names;S=null;next=0;handled=new Set();qn=0;ui={};DATA={};logLines=[];seeded=false;lastSig="";
+  ctx=c;me=c.me;np=c.np;names=c.names;S=null;next=0;handled=new Set();qn=0;ui={};DATA={};logLines=[];seeded=false;lastSig="";winShown=false;
   c.onData=onData;
   app.dataset.phase="play";app.innerHTML=`<div class="fi-panel"><div class="fi-sub">방장이 게임을 준비하는 중…</div></div>`;
 }
@@ -137,6 +125,7 @@ function draw(){
   else if(ui.mode==="sand")hint="모래주머니로 복구할 타일을 누르세요.";
   else if(ui.mode==="heli")hint=ui.from===undefined?"출발 타일(함께 이동할 동료가 있는 곳)을 누르세요.":"도착할 타일을 누르세요.";
   else hint=myTurn?`내 차례예요! 남은 행동 ${S.acts}번`:`${nm(S.turn)}의 차례를 기다리는 중…`;
+  PKUI.msg(hint,S.over?(S.over.win?"good":"bad"):myTurn?"warn":"");
   // 액션 바
   const an=S.pawns[me],can=E.canCapture(S,me)>=0,others=E.giveTargets(S,me);
   const bar=myTurn?`<button class="fi-btn ${ui.mode==="move"?"on":""}" data-a="move" ${S.acts<1?"disabled":""}>🚶 이동</button>
@@ -148,13 +137,14 @@ function draw(){
    <button class="fi-btn ghost" data-a="end">⏭️ 턴 종료</button>${ui.mode?`<button class="fi-btn ghost" data-a="cancel">취소</button>`:""}`:(ui.mode?`<button class="fi-btn ghost" data-a="cancel">취소</button>`:"");
   const giveBar=ui.mode==="give"&&ui.card!==undefined?`<div class="fi-row">${others.map(q=>`<button class="fi-btn" data-g="${q}">${nm(q)}에게</button>`).join("")}</div>`:"";
   const navBar=ui.mode==="nav"&&ui.who===undefined?`<div class="fi-row">${S.pawns.map((_,q)=>q).filter(q=>q!==me).map(q=>`<button class="fi-btn" data-w="${q}">${nm(q)}</button>`).join("")}</div>`:"";
-  const over=S.over?`<div class="fi-overlay"><div class="fi-result ${S.over.win?"win":"lose"}"><h2 class="fi-title">${S.over.win?"🎉 섬을 탈출했어요!":"🌊 섬이 삼켜졌어요…"}</h2><div class="fi-sub">${esc(S.over.why)}</div><div class="fi-row"><button class="fi-btn" id="bye">방 나가기</button><button class="fi-btn ghost" id="stay">판 보기</button></div></div></div>`:"";
+  if(S.over&&!winShown){winShown=true;setTimeout(()=>PKUI.win(S.over.win?"🎉 섬을 탈출했어요!":"🌊 섬이 삼켜졌어요…",S.over.why),1800)}
+  const over=S.over?`<div class="fi-row"><button class="fi-btn" id="bye">방 나가기</button></div>`:"";
   app.dataset.phase=S.over?"over":"play";
-  app.innerHTML=`<div class="fi-layout"><div class="fi-main"><div class="fi-board">${board}</div><div class="fi-hint">${hint}</div><div class="fi-acts">${bar}</div>${giveBar}${navBar}
+  app.innerHTML=`<div class="fi-layout"><div class="fi-main"><div class="fi-board">${board}</div><div class="fi-acts">${bar}</div>${giveBar}${navBar}
   <div class="fi-hand">${mine}</div></div>
   <div class="fi-side"><div class="fi-water">${water}<div class="draws">침수 카드 ${E.floodCount(S.level)}장 · ${LV[DATA.start.level]||""} 난이도</div></div><div class="fi-treasures">${treas}</div>
   <div class="fi-players">${players}</div><div class="fi-decks"><div class="fi-deck treasure"><span class="cnt">${S.tdeck.length}</span></div><div class="fi-deck flood"><span class="cnt">${S.fdeck.length}</span></div></div>
-  <div class="fi-log">${logLines.slice(-14).map((l,i,a)=>`<div class="ln${i===a.length-1?" new":""}">${l}</div>`).join("")}</div></div></div>${ui.hide?"":over}`;
+  <div class="fi-log">${logLines.slice(-14).map((l,i,a)=>`<div class="ln${i===a.length-1?" new":""}">${l}</div>`).join("")}</div></div></div>${over}`;
   bind();
 }
 
@@ -199,10 +189,10 @@ function bind(){
     }else return;
     if(ui.mode!=="shore"||S.pawns[me].role!=="engineer")ui={};
   });
-  const bye=q("#bye");if(bye)bye.onclick=()=>{const c=ctx;stop();c.leave();home()};
-  const stay=q("#stay");if(stay)stay.onclick=()=>{ui.hide=1;lastSig="";draw()};
+  const bye=q("#bye");if(bye)bye.onclick=()=>{const c=ctx;stop();if(c)c.leave();PKUI.setup()};
+  
 }
-home();
 })();
 </script>
+<script src="../theme.js"></script>
 </body></html>

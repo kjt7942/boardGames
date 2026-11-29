@@ -6,12 +6,28 @@
 <link rel="stylesheet" href="../theme.css"><link rel="stylesheet" href="theme.css">
 </head>
 <body class="ww">
-<div id="app" class="ww-stage" data-phase="lobby"></div>
-<script src="../fx.js"></script><script src="../firebase-config.js"></script><script src="../net.js"></script><script src="engine.js"></script><script src="audio.js"></script>
+<script src="../fx.js"></script><script src="../firebase-config.js"></script><script src="../net.js"></script><script src="engine.js"></script><script src="../partykit.js"></script><script src="audio.js"></script>
 <script>
 (()=>{
 "use strict";
-const E=WWE, R=E.ROLES, app=document.getElementById("app");
+const E=WWE, R=E.ROLES;
+const PKUI=PK.shell({title:"한밤의 늑대인간",icon:"🌕",color:"#7c5cff",tagline:"밤 사이 카드가 몰래 바뀌어요 — 늑대인간을 찾아내세요",
+ modes:[{v:"solo",label:"🤖 혼자 연습"},{v:"online",label:"🌐 온라인"}],
+ options:[{id:"optN",key:"n",label:"인원 (나 + 컴퓨터)",values:[3,4,5,6,7,8].map(n=>({v:n,label:n+"명"})),def:2,modes:["solo"],num:true}],
+ rules:["플레이어마다 역할 카드 1장을 받고 <b>가운데에 3장</b>이 남아요. 밤 사이 카드가 몰래 바뀌니, 지금 내가 누구인지 추리해 늑대인간을 찾아내세요.",
+  "<b>밤</b>: 늑대인간 → 하수인 → 프리메이슨 → 예언자 → 강도 → 말썽쟁이 → 주정뱅이 → 불면증환자 순서로 깨어나 능력을 써요. 처음 카드가 지금 내 카드라는 보장이 없어요.",
+  "<b>낮</b>: 제한 시간 동안 자유롭게 토론해요. 거짓말도 전략이에요! (온라인은 전화·음성채팅 등으로 말하세요)",
+  "<b>투표</b>: 동시에 한 명을 지목해요. 최다 득표자가 처형돼요(동률이면 모두). 모두 1표씩이면 아무도 죽지 않아요.",
+  "<b>승리</b>: 늑대인간이 한 명이라도 처형되면 시민 팀 승리. 늑대인간이 없는데 아무도 안 죽으면 시민 팀 승리. 늑대 팀(늑대인간·하수인)은 늑대인간이 안 죽으면 승리해요. 무두장이는 자기가 처형되면 혼자 승리하고, 사냥꾼이 처형되면 그가 투표한 사람도 함께 죽어요.",
+  "카드는 인원수+3장이고, 마지막 카드의 역할로 승패가 정해져요.",
+  "온라인은 친구끼리 하는 간이 방식이라 개발자 도구로 비밀 정보가 보일 수 있어요."],
+ onStart:sel=>{if(sel.mode==="solo")startSolo(sel.n);else openOnline()},
+ onNew:()=>{const c=ctx;stop();if(c&&c.leave&&!c.isSolo)c.leave()}});
+const app=document.createElement("div");app.id="app";app.className="ww-stage";PKUI.table.appendChild(app);
+function openOnline(){
+  if(!window.BGNet){PKUI.setup();PKUI.note("온라인 모듈을 불러오지 못했어요");return}
+  BGNet.open({game:"werewolf",title:"한밤의 늑대인간",sizes:Array.from({length:8},(_,i)=>({np:i+3,label:(i+3)+"명"})),onStart:start,onClose:()=>{stop();PKUI.setup()}});
+}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const snd=(n,v)=>{try{WWAudio.play(n,v)}catch(e){}};
 const AV=["🙂","😎","🤠","🦊","🐻","🐼","🐸","🐵","🦉","🐙","🐯","🦄"];
@@ -25,33 +41,6 @@ const fmt=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+":
 const rolesInPlay=()=>S.deck.slice().sort((a,b)=>(R[a].order||99)-(R[b].order||99)).map(r=>card(r,{cls:"mini"})).join("");
 
 // ───── 시작 화면 ─────
-function home(){
-  app.dataset.phase="lobby";
-  app.innerHTML=`<div class="ww-panel"><h1 class="ww-title">🐺 한밤의 늑대인간</h1><div class="ww-sub">3~10명 · 온라인 · 약 10분</div>
-  <p>밤 사이 카드가 몰래 바뀝니다. 내가 지금 누구인지 추리하고, 늑대인간을 찾아내세요!</p>
-  <div class="ww-row"><label>혼자 연습 인원 <select id="sn">${[3,4,5,6,7,8].map(n=>`<option value="${n}"${n===soloN?" selected":""}>${n}명(나+컴퓨터 ${n-1})</option>`).join("")}</select></label><button class="ww-btn" id="solo">🤖 혼자 연습</button></div>
-  <div class="ww-row"><button class="ww-btn" id="go">🌐 온라인으로 하기</button><button class="ww-btn ghost" id="rl">📖 규칙</button><button class="ww-btn ghost" id="hm">🏠 게임 목록</button></div>
-  <p class="ww-sub">토론은 전화·음성채팅·같은 방에서 말로 하세요. 간이 온라인이라 개발자 도구로 비밀 정보가 보일 수 있어요(친구끼리 하는 용도).</p></div>`;
-  document.getElementById("sn").onchange=e=>soloN=+e.target.value;
-  document.getElementById("solo").onclick=()=>startSolo(soloN);
-  document.getElementById("go").onclick=()=>{
-    if(!window.BGNet){alert("온라인 모듈을 불러오지 못했어요");return}
-    BGNet.open({game:"werewolf",title:"한밤의 늑대인간",sizes:Array.from({length:8},(_,i)=>({np:i+3,label:(i+3)+"명"})),onStart:start,onClose:()=>{stop();home()}});
-  };
-  document.getElementById("rl").onclick=rules;document.getElementById("hm").onclick=()=>location.href="../";
-}
-function rules(){
-  const ov=document.createElement("div");ov.className="ww-overlay";
-  ov.innerHTML=`<div class="ww-panel"><h2 class="ww-title">📖 규칙</h2><ol style="text-align:left;line-height:1.6;padding-left:20px">
-  <li>플레이어마다 역할 카드 1장을 받고, <b>가운데에 3장</b>이 남아요. 자기 카드는 처음에 한 번만 봐요.</li>
-  <li><b>밤</b>: 순서대로 역할이 깨어나 능력을 써요(늑대인간 → 하수인 → 프리메이슨 → 예언자 → 강도 → 말썽쟁이 → 주정뱅이 → 불면증환자). 카드가 몰래 바뀔 수 있어서, 처음 카드가 지금 내 카드라는 보장이 없어요.</li>
-  <li><b>낮</b>: 제한 시간 동안 자유롭게 토론해요. 거짓말도 가능해요!</li>
-  <li><b>투표</b>: 동시에 한 명을 지목해요. 최다 득표자가 처형돼요(동률이면 모두). 모두 1표씩이면 아무도 죽지 않아요.</li>
-  <li><b>승리</b>: 늑대인간이 한 명이라도 처형되면 시민 팀 승리. 늑대인간이 없는데 아무도 안 죽으면 시민 팀 승리. 늑대 팀(늑대인간·하수인)은 늑대인간이 안 죽으면 승리. 무두장이는 자기가 처형되면 혼자 승리, 사냥꾼이 처형되면 그가 투표한 사람도 함께 죽어요.</li>
-  <li>카드 구성은 인원수+3장이며 마지막 카드의 역할로 승패가 정해져요.</li></ol><button class="ww-btn" id="c">닫기</button></div>`;
-  document.body.appendChild(ov);ov.querySelector("#c").onclick=()=>ov.remove();
-}
-
 // ───── 게임 시작/동기화 ─────
 function start(c){
   if(!c.isSolo){solo=false;NIGHT_MIN=8000;NIGHT_MAX=35000;INTRO_EXTRA=6000;AFTER_ACT=3500;DAY_MS=240000;VOTE_MS=60000}
@@ -165,6 +154,9 @@ function draw(){
   const s=[S.phase,S.step,myInfoCount(),S.ready&&S.ready.join(""),S.votes&&S.votes.join(","),JSON.stringify(ui),S.gone.join(""),chat.length].join("|");
   if(s===lastSig)return;lastSig=s;
   app.dataset.phase=S.phase==="over"?"result":S.phase;
+  PKUI.msg(S.phase==="night"?(ui.introDone?`${R[S.steps[S.step]].icon} ${R[S.steps[S.step]].name}이(가) 깨어납니다…`:"🌙 밤이 되었어요 — 내 역할을 확인하세요")
+   :S.phase==="day"?"☀️ 낮 — 토론하고 늑대인간을 찾아내세요":S.phase==="vote"?"🗳️ 투표 — 처형할 사람을 고르세요"
+   :{village:"🏡 시민 팀 승리!",wolf:"🐺 늑대 팀 승리!",tanner:"💀 무두장이 승리!",none:"무승부"}[S.result.headline],S.phase==="over"?"good":"");
   if(S.phase==="night")drawNight();else if(S.phase==="day")drawDay();else if(S.phase==="vote")drawVote();else drawResult();
   bind();
 }
@@ -206,7 +198,7 @@ function drawVote(){
 }
 function drawResult(){
   const r=S.result,mineR=r.players[me],win=mineR.win;
-  if(!shownResult){shownResult=true;setTimeout(()=>{snd(win?"win":"lose");try{win?FX.confetti():0}catch(e){}if(ctx&&ctx.isHost)ctx.finish()},1200)}
+  if(!shownResult){shownResult=true;setTimeout(()=>{snd(win?"win":"lose");try{win?FX.confetti():0}catch(e){}if(ctx&&ctx.isHost)ctx.finish();PKUI.win(win?"🎉 승리했어요!":"😢 졌어요",head+(r.noWolf?" (플레이어 중 늑대인간 없음)":""))},2200)}
   const head={village:"🏡 시민 팀 승리!",wolf:"🐺 늑대 팀 승리!",tanner:"💀 무두장이 승리!",none:"무승부"}[r.headline];
   const arrows=r.players.map(q=>`<div class="vl">${nm(q.p)} → ${q.vote>=0?nm(q.vote):"기권"}</div>`).join("");
   app.innerHTML=`<div class="ww-result ${win?"win":"lose"} team-${r.headline==="wolf"?"wolf":r.headline==="tanner"?"tanner":"village"}"><h2 class="ww-title">${head}</h2><div class="ww-sub">${win?"🎉 당신은 이겼어요!":"😢 당신은 졌어요"}${r.noWolf?" · 플레이어 중 늑대인간이 없었어요":""}</div></div>
@@ -242,9 +234,9 @@ function bind(){
   if($("rdy"))$("rdy").onclick=()=>{snd("tick");put("r"+me,1)};
   document.querySelectorAll("[data-vt]").forEach(e=>e.onclick=()=>{ui.vt=+e.dataset.vt;draw()});
   if($("vt"))$("vt").onclick=()=>{snd("vote");const t=ui.vt;if(t===undefined)return;put("v"+me,t)};
-  if($("bye"))$("bye").onclick=()=>{const c=ctx;stop();c.leave();home()};
+  if($("bye"))$("bye").onclick=()=>{const c=ctx;stop();if(c&&!c.isSolo)c.leave();PKUI.setup()};
 }
-home();
 })();
 </script>
+<script src="../theme.js"></script>
 </body></html>

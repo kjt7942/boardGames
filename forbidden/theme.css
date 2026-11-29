@@ -170,3 +170,63 @@ body.fi {
 }
 @media (max-width: 380px) { .fi-stage { padding-inline: 8px; } .fi-board { width: min(100%, 94vw, 64dvh); gap: 2px; padding: 5px; } .fi-panel { padding: 10px; } .fi-tile .nm { font-size: 6px; } }
 @media (prefers-reduced-motion: reduce) { .fi *, .fi *::before, .fi *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+
+/* The shared shell keeps the menu and #bigmsg fixed; #table scrolls this content. */
+body.bg-game.fi { min-height: 0; height: 100%; background: #123e52 url("img/sea_bg.webp") center / cover fixed; color: var(--bg-ink); }
+.fi-stage { display: block; box-sizing: border-box; width: 100%; max-width: 1080px; min-height: 0; margin: 0 auto; padding: 0; overflow: visible; background: transparent; }
+.fi-stage::before { content: none; }
+.fi-layout { display: grid; grid-template-columns: minmax(0,1fr) minmax(220px,290px); align-items: start; gap: clamp(10px,1.6vw,18px); width: 100%; margin: 0 auto; }
+.fi-main,.fi-side { display: flex; min-width: 0; flex-direction: column; gap: 10px; }
+.fi-side { padding: 12px; border: 1px solid var(--bg-line, #393d58); border-radius: 14px; background: var(--bg-surface, #191b2c); box-shadow: none; backdrop-filter: none; }
+.fi-board { width: min(100%, calc(100dvh - 210px), 70vw); max-width: none; min-width: 0; margin: 0 auto; padding: clamp(5px, .8vw, 9px); gap: clamp(2px, .45vw, 6px); border: 1px solid #e2d1a16e; border-radius: 14px; box-shadow: 0 8px 22px #07192370; }
+.fi-board::before { border-radius: inherit; }
+.fi-tile { border-color: #f1dfa989; border-radius: clamp(4px, .65vw, 8px); }
+.fi-tile .nm { font-size: clamp(6px, .78vw, 10px); }
+.fi-tile[data-st="2"] { display: none; }
+.fi-tile.sinking { animation-fill-mode: forwards; }
+.fi-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
+.fi-acts .fi-btn,.fi-row .fi-btn { min-height: 44px; border-radius: 10px; }
+.fi-acts .fi-btn.ghost,.fi-row .fi-btn.ghost { background: var(--bg-control, #272a42); border-color: var(--bg-line, #393d58); }
+.fi-hand { display: flex; flex-wrap: nowrap; justify-content: flex-start; gap: clamp(6px,1vw,12px); width: 100%; overflow-x: auto; overflow-y: hidden; padding: 8px 3px 12px; scrollbar-width: thin; overscroll-behavior-x: contain; }
+.fi-hand .fi-card { width: clamp(70px,10vw,112px); min-width: 64px; min-height: 44px; border-radius: 9px; }
+.fi-card { width: clamp(72px,9vw,116px); min-width: 64px; border-radius: 9px; }
+.fi-card .cn { display: none; }
+.fi-card.mini { width: 36px; min-width: 36px; min-height: 0; border-radius: 5px; }
+.fi-decks { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 3px; }
+.fi-deck { width: 52px; border-radius: 8px; }
+.fi-water { width: 100%; gap: 6px; }
+.fi-water .lv { min-height: 20px; border-color: var(--bg-line, #393d58); border-radius: 5px; background: var(--bg-raised, #22253a); color: var(--bg-muted, #bdbbd1); font-size: .75rem; line-height: 18px; text-align: center; }
+.fi-water .lv.cur { background: linear-gradient(90deg,#e9b958,#d97946); color: #241b15; }
+.fi-water .draws { color: var(--bg-muted, #bdbbd1); text-align: center; }
+.fi-treasures { gap: 6px; }
+.fi-tr { min-height: 62px; border-color: var(--bg-line, #393d58); border-radius: 10px; background-color: var(--bg-raised, #22253a); }
+.fi-tr.got { border-color: #f2cf82; }
+.fi-players { display: grid; grid-template-columns: minmax(0,1fr); gap: 6px; }
+.fi-player { margin: 0; padding: 7px; border-color: var(--bg-line, #393d58); border-radius: 11px; background: var(--bg-raised, #22253a); }
+.fi-player.turn { border-color: var(--cc, #2fb7a3); box-shadow: inset 0 0 0 1px var(--cc, #2fb7a3); }
+.fi-port { width: 44px; border-color: var(--cc, #2fb7a3); }
+.fi-player .hand { max-width: 100%; flex-wrap: nowrap; overflow-x: auto; }
+.fi-player .dot { width: 11px; height: 11px; }
+.fi-log { max-height: 210px; border-color: var(--bg-line, #393d58); background: #101923; }
+.fi-log .ln { padding: 6px 2px; font-size: .79rem; }
+.fi-log .ln.new { color: #fff0c6; }
+.fi-panel { border-color: var(--bg-line, #393d58); border-radius: 14px; background: var(--bg-surface, #191b2c); box-shadow: none; backdrop-filter: none; }
+.fi-result { border-color: var(--bg-line, #393d58); border-radius: 14px; background: var(--bg-surface, #191b2c); box-shadow: none; }
+@media (max-width: 760px) {
+  .fi-layout { display: flex; flex-direction: column; gap: 12px; }
+  .fi-main,.fi-side { width: 100%; gap: 9px; }
+  .fi-board { width: 100%; max-width: none; }
+  .fi-side { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-items: start; gap: 9px; padding: 10px; }
+  .fi-water,.fi-players,.fi-log { grid-column: 1 / -1; }
+  .fi-water:has(.lv) { display: grid; grid-template-columns: repeat(10,minmax(0,1fr)); gap: 3px; }
+  .fi-water:has(.lv) .draws { grid-column: 1 / -1; order: -1; }
+  .fi-water .lv { min-height: 28px; padding-top: 4px; line-height: 20px; }
+  .fi-players { grid-template-columns: repeat(auto-fit,minmax(min(100%,150px),1fr)); }
+  .fi-player .hand { display: none; }
+  .fi-decks { justify-content: space-evenly; }
+  .fi-hand { scroll-snap-type: x proximity; }
+  .fi-hand .fi-card { width: clamp(70px,20vw,96px); scroll-snap-align: start; }
+  .fi-tile .nm { font-size: clamp(6px,1.7vw,9px); }
+  .fi-pawn { width: clamp(12px,3.3vw,18px); }
+}
+@media (max-width: 380px) { .fi-side { padding: 8px; } .fi-board { padding: 5px; gap: 2px; } .fi-tile .nm { font-size: 6px; } .fi-acts .fi-btn { padding-inline: 10px; } }
