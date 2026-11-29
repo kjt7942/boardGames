@@ -285,6 +285,7 @@
 
     if (O.hub && R.started && room.play && (room.play.round || 1) > R.lastRound) { startGame(room); return; }
     if (R.started) {            // 대국 중: 이벤트 전달 + 나감 감지
+      R.ctx._data(room.x || {});
       const ev = room[R.round ? "ev" + R.round : "ev"] || {};
       for (;;) {
         const e = ev["e" + pad(R.next)]; if (!e) break;
@@ -350,7 +351,7 @@
     const order = room.play.order || [], pl = room.players || {};
     if (order.indexOf(uid) < 0) { backToList("게임에 참여하지 못했어요"); return; }
     R.started = true; R.round = O.hub ? (room.play.round || 1) : 0; R.lastRound = room.play.round || 1; R.next = 0;
-    let _onEv = null; const _buf = [];
+    let _onEv = null, _onData = null; const _buf = [];
     const ctx = R.ctx = {
       me: order.indexOf(uid), order, np: order.length, isHost: R.isHost,
       names: order.map(u => (pl[u] && pl[u].n) || "?"),
@@ -358,6 +359,11 @@
       get onEvent() { return _onEv; },
       set onEvent(f) { _onEv = f; if (f) while (_buf.length) f(_buf.shift()); },
       _push(e) { if (_onEv) _onEv(e); else _buf.push(e); },
+      // 동시 행동용: 플레이어마다 자기 키에 한 번씩 쓰고, 방 전체 데이터(x)를 통째로 받는다
+      put(k, v) { return put(`rooms/${R.id}/x/${k}`, v).catch(() => {}); },
+      get onData() { return _onData; },
+      set onData(f) { _onData = f; if (f && R.room) f(R.room.x || {}); },
+      _data(x) { if (_onData) _onData(x); },
       onLeft: null,
       leave() { if (O.hub) hubReturn(); else leaveRoom(); },
       finish() { if (O.hub) return; const id = R && R.id; if (R && R.isHost) setTimeout(() => del("rooms/" + id).catch(() => {}), 30000); }

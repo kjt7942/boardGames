@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="../manifest.json"><meta name="theme-color" content="#10111d">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png"><link rel="icon" type="image/png" href="../icons/favicon.png"><title>한밤의 늑대인간</title>
+<link rel="stylesheet" href="../theme.css"><link rel="stylesheet" href="theme.css">
+</head>
+<body class="ww">
+<div id="app" class="ww-stage" data-phase="lobby"></div>
+<script src="../fx.js"></script><script src="../firebase-config.js"></script><script src="../net.js"></script><script src="engine.js"></script><script src="audio.js"></script>
+<script>
+(()=>{
+"use strict";
+const E=WWE, R=E.ROLES, app=document.getElementById("app");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const snd=(n,v)=>{try{WWAudio.play(n,v)}catch(e){}};
+const AV=["🙂","😎","🤠","🦊","🐻","🐼","🐸","🐵","🦉","🐙","🐯","🦄"];
+const NIGHT_MIN=8000, NIGHT_MAX=35000, INTRO_EXTRA=6000, AFTER_ACT=3500, DAY_MS=240000, VOTE_MS=60000;
+let ctx=null, me=0, np=0, names=[], DATA={}, S=null, seed=null, sent={}, ui={}, sig="", seenKey="", seenAt=0, lastSig="", pendEmptyAt=0, tickT=null, shownResult=false;
+
+const card=(role,o={})=>`<div class="ww-card${o.cls?" "+o.cls:""}" data-role="${role}"${o.attr||""}><div class="art"></div><div class="nm">${role==="back"?"":R[role].name}</div>${o.tag?`<div class="tag">${esc(o.tag)}</div>`:""}${o.lbl?`<div class="lbl">${esc(o.lbl)}</div>`:""}</div>`;
+const nm=p=>esc(names[p]||"?");
+const seat=(p,o={})=>`<div class="ww-seat${p===me?" me":""}${o.cls?" "+o.cls:""}" data-p="${p}"><div class="av">${AV[p%AV.length]}</div><div class="nm">${nm(p)}</div>${o.vc?`<div class="vc">${o.vc}</div>`:""}</div>`;
+const fmt=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
+const rolesInPlay=()=>S.deck.slice().sort((a,b)=>(R[a].order||99)-(R[b].order||99)).map(r=>card(r,{cls:"mini"})).join("");
+
+// ───── 시작 화면 ─────
+function home(){
+  app.dataset.phase="lobby";
+  app.innerHTML=`<div class="ww-panel"><h1 class="ww-title">🐺 한밤의 늑대인간</h1><div class="ww-sub">3~10명 · 온라인 · 약 10분</div>
+  <p>밤 사이 카드가 몰래 바뀝니다. 내가 지금 누구인지 추리하고, 늑대인간을 찾아내세요!</p>
+  <div class="ww-row"><button class="ww-btn" id="go">🌐 온라인으로 하기</button><button class="ww-btn ghost" id="rl">📖 규칙</button><button class="ww-btn ghost" id="hm">🏠 게임 목록</button></div>
+  <p class="ww-sub">토론은 전화·음성채팅·같은 방에서 말로 하세요. 간이 온라인이라 개발자 도구로 비밀 정보가 보일 수 있어요(친구끼리 하는 용도).</p></div>`;
+  document.getElementById("go").onclick=()=>{
+    if(!window.BGNet){alert("온라인 모듈을 불러오지 못했어요");return}
+    BGNet.open({game:"werewolf",title:"한밤의 늑대인간",sizes:Array.from({length:8},(_,i)=>({np:i+3,label:(i+3)+"명"})),onStart:start,onClose:()=>{stop();home()}});
+  };
+  document.getElementById("rl").onclick=rules;document.getElementById("hm").onclick=()=>location.href="../";
+}
+function rules(){
+  const ov=document.createElement("div");ov.className="ww-overlay";
+  ov.innerHTML=`<div class="ww-panel"><h2 class="ww-title">📖 규칙</h2><ol style="text-align:left;line-height:1.6;padding-left:20px">
+  <li>플레이어마다 역할 카드 1장을 받고, <b>가운데에 3장</b>이 남아요. 자기 카드는 처음에 한 번만 봐요.</li>
+  <li><b>밤</b>: 순서대로 역할이 깨어나 능력을 써요(늑대인간 → 하수인 → 프리메이슨 → 예언자 → 강도 → 말썽쟁이 → 주정뱅이 → 불면증환자). 카드가 몰래 바뀔 수 있어서, 처음 카드가 지금 내 카드라는 보장이 없어요.</li>
+  <li><b>낮</b>: 제한 시간 동안 자유롭게 토론해요. 거짓말도 가능해요!</li>
+  <li><b>투표</b>: 동시에 한 명을 지목해요. 최다 득표자가 처형돼요(동률이면 모두). 모두 1표씩이면 아무도 죽지 않아요.</li>
+  <li><b>승리</b>: 늑대인간이 한 명이라도 처형되면 시민 팀 승리. 늑대인간이 없는데 아무도 안 죽으면 시민 팀 승리. 늑대 팀(늑대인간·하수인)은 늑대인간이 안 죽으면 승리. 무두장이는 자기가 처형되면 혼자 승리, 사냥꾼이 처형되면 그가 투표한 사람도 함께 죽어요.</li>
+  <li>카드 구성은 인원수+3장이며 마지막 카드의 역할로 승패가 정해져요.</li></ol><button class="ww-btn" id="c">닫기</button></div>`;
+  document.body.appendChild(ov);ov.querySelector("#c").onclick=()=>ov.remove();
+}
+
+// ───── 게임 시작/동기화 ─────
+function start(c){
+  ctx=c;me=c.me;np=c.np;names=c.names;DATA={};S=null;seed=null;sent={};ui={};sig="";seenKey="";shownResult=false;
+  c.onLeft=i=>{if(c.isHost)put("g"+i,1)};
+  c.onData=onData;
+  tickT=setInterval(tick,400);
+  app.dataset.phase="night";app.innerHTML=`<div class="ww-night"><div class="moon"></div><div class="stars"></div><div class="step">방장이 게임을 준비하는 중…</div></div>`;
+}
+function stop(){clearInterval(tickT);tickT=null;ctx=null;S=null;try{WWAudio.ambient(false)}catch(e){}}
+function put(k,v){if(!ctx||sent[k])return;sent[k]=1;ctx.put(k,v)}
+function onData(x){
+  DATA=x||{};
+  if(!DATA.start){if(ctx.isHost)put("start",{seed:(Math.random()*4294967296)>>>0});return}
+  seed=DATA.start.seed;
+  S=E.replay(np,seed,DATA);
+  const key=S.phase+":"+S.step;
+  if(key!==seenKey){
+    const first=!seenKey;seenKey=key;seenAt=Date.now();pendEmptyAt=0;
+    if(first){snd("night_start");try{WWAudio.ambient(true)}catch(e){}}
+    else if(S.phase==="night"&&E.awake(S,S.steps[S.step]).includes(me))snd("wake");
+    else if(S.phase==="day"&&key===(S.steps.length?"day:"+S.steps.length:"day:0")){try{WWAudio.ambient(false)}catch(e){}snd("day_start")}
+    else if(S.phase==="vote")snd("tick");
+    else if(S.phase==="over")snd("execute");
+  }
+  draw();
+}
+function myInfoCount(){return S?S.info[me].length:0}
+
+// ───── 방장 타이머 ─────
+function tick(){
+  if(!S||!ctx)return;
+  const now=Date.now(),el=now-seenAt;
+  const tm=document.getElementById("tm");
+  if(S.phase==="day"&&tm){tm.textContent=fmt(DAY_MS-el);tm.classList.toggle("low",DAY_MS-el<10000)}
+  if(S.phase==="vote"&&tm){tm.textContent=fmt(VOTE_MS-el);tm.classList.toggle("low",VOTE_MS-el<10000)}
+  if(S.phase==="night"){const b=document.getElementById("nb");if(b)b.style.width=Math.min(100,el/NIGHT_MIN*100)+"%"}
+  if(!ctx.isHost)return;
+  if(S.phase==="night"){
+    const pend=E.pendingActors(S);
+    if(!pend.length&&!pendEmptyAt)pendEmptyAt=now;
+    const min=NIGHT_MIN+(S.step===0?INTRO_EXTRA:0);
+    if((el>=min&&pend.length===0&&now-pendEmptyAt>=AFTER_ACT)||el>=NIGHT_MAX+(S.step===0?INTRO_EXTRA:0))put("adv"+S.step,{t:now});
+  }else if(S.phase==="day"){
+    const act=S.ready.map((r,p)=>r||S.gone[p]);
+    if(act.every(Boolean)||el>=DAY_MS)put("vote",{t:now});
+  }else if(S.phase==="vote"){
+    if(S.votes.every((v,p)=>v!==null||S.gone[p])||el>=VOTE_MS)put("end",{t:now});
+  }
+}
+
+// ───── 화면 ─────
+function infoHtml(){
+  const out=[];
+  S.info[me].forEach(i=>{
+    if(i.k==="wolves")out.push(i.minion?`<div class="ln">🐺 늑대인간: ${i.list.length?i.list.map(nm).join(", "):"<b>플레이어 중에 없어요</b>"}</div>`:i.list.length?`<div class="ln">🐺 동료 늑대인간: ${i.list.map(nm).join(", ")}</div>`:`<div class="ln">🐺 당신은 혼자예요${i.lone?"":""}</div>`);
+    else if(i.k==="masons")out.push(`<div class="ln">🤝 다른 프리메이슨: ${i.list.length?i.list.map(nm).join(", "):"없음(가운데에 있어요)"}</div>`);
+    else if(i.k==="center")out.push(`<div class="ln">가운데 ${i.idx+1}번 카드: ${card(i.role,{cls:"mini"})}</div>`);
+    else if(i.k==="player")out.push(`<div class="ln">${nm(i.t)}의 카드: ${card(i.role,{cls:"mini"})}</div>`);
+    else if(i.k==="robbed")out.push(`<div class="ln">${nm(i.t)}와 카드를 바꿨어요. 내 새 카드: ${card(i.role,{cls:"mini"})}</div>`);
+    else if(i.k==="swapped")out.push(`<div class="ln">${nm(i.a)}와 ${nm(i.b)}의 카드를 바꿨어요</div>`);
+    else if(i.k==="drunk")out.push(`<div class="ln">가운데 ${i.idx+1}번 카드와 바꿨어요(새 카드는 몰라요)</div>`);
+    else if(i.k==="final")out.push(`<div class="ln">밤이 끝났을 때 내 카드: ${card(i.role,{cls:"mini"})}</div>`);
+    else if(i.k==="done"&&i.skipped)out.push(`<div class="ln">능력을 쓰지 않았어요</div>`);
+  });
+  return out.length?`<div class="ww-log">${out.join("")}</div>`:"";
+}
+function myRoleBox(){const r=S.orig[me];return `<div class="ww-row">${card(r,{tag:"내 처음 역할"})}<div class="ww-sub" style="max-width:240px;text-align:left"><b>${R[r].icon} ${R[r].name}</b><br>${R[r].desc}</div></div>`}
+
+function draw(){
+  if(!S)return;
+  const s=[S.phase,S.step,myInfoCount(),S.ready&&S.ready.join(""),S.votes&&S.votes.join(","),JSON.stringify(ui),S.gone.join("")].join("|");
+  if(s===lastSig)return;lastSig=s;
+  app.dataset.phase=S.phase==="over"?"result":S.phase;
+  if(S.phase==="night")drawNight();else if(S.phase==="day")drawDay();else if(S.phase==="vote")drawVote();else drawResult();
+  bind();
+}
+function drawNight(){
+  const role=S.steps[S.step],mine=E.awake(S,role).includes(me),done=S.info[me].some(x=>x.k==="done");
+  let body="";
+  if(!ui.introDone){
+    body=`<div class="ww-panel prompt"><h2 class="ww-title">당신의 역할</h2>${myRoleBox()}<p class="ww-sub">다른 사람에게 보이지 않게 확인하고, 확인하면 눈을 감아요(화면을 가리세요).</p><button class="ww-btn" id="ok">확인했어요</button></div>`;
+  }else if(mine){
+    let ctl="";
+    if(E.needsAction(S,role,me)&&!done){
+      const others=[...Array(np).keys()].filter(p=>p!==me),pl=(arr)=>`<div class="ww-row">${arr.map(p=>`<span class="pk${(ui.sel||[]).includes(p)?" on":""}" data-pk="p${p}">${seat(p,{cls:(ui.sel||[]).includes(p)?"voted":""})}</span>`).join("")}</div>`;
+      const ct=`<div class="ww-center">${[0,1,2].map(c=>`<span class="pk${(ui.selc||[]).includes(c)?" on":""}" data-pk="c${c}">${card("back",{cls:"pick"+((ui.selc||[]).includes(c)?" sel":""),lbl:"가운데 "+(c+1)})}</span>`).join("")}</div>`;
+      if(role==="werewolf")ctl=`<p>혼자예요! 가운데 카드 한 장을 볼 수 있어요.</p>${ct}<button class="ww-btn" id="act" ${ (ui.selc||[]).length===1?"":"disabled"}>확인하기</button>`;
+      if(role==="seer"){const m=ui.mode||"p";ctl=`<div class="ww-row"><button class="ww-btn ${m==="p"?"":"ghost"}" id="mp">플레이어 1명</button><button class="ww-btn ${m==="c"?"":"ghost"}" id="mc">가운데 2장</button></div>${m==="p"?pl(others)+`<button class="ww-btn" id="act" ${(ui.sel||[]).length===1?"":"disabled"}>보기</button>`:ct+`<button class="ww-btn" id="act" ${(ui.selc||[]).length===2?"":"disabled"}>보기</button>`}`}
+      if(role==="robber")ctl=`<p>카드를 바꿀 사람을 고르세요.</p>${pl(others)}<button class="ww-btn" id="act" ${(ui.sel||[]).length===1?"":"disabled"}>훔치기</button>`;
+      if(role==="troublemaker")ctl=`<p>카드를 서로 바꿀 두 사람을 고르세요.</p>${pl(others)}<button class="ww-btn" id="act" ${(ui.sel||[]).length===2?"":"disabled"}>바꾸기</button>`;
+      if(role==="drunk")ctl=`<p>가운데 카드 한 장과 바꿔요(새 카드는 볼 수 없어요).</p>${ct}<button class="ww-btn" id="act" ${(ui.selc||[]).length===1?"":"disabled"}>바꾸기</button>`;
+      ctl+=`<button class="ww-btn ghost" id="skp">능력 쓰지 않기</button>`;
+    }
+    body=`<div class="ww-panel prompt"><h2 class="ww-title">${R[role].icon} ${R[role].name} — 당신 차례예요</h2>${ctl}${infoHtml()}${done?`<p class="ww-sub">다른 사람이 깨어 있어요. 잠시 기다리세요.</p>`:""}</div>`;
+  }else body=`<div class="ww-panel"><p class="ww-sub">내 역할: ${R[S.orig[me]].icon} ${R[S.orig[me]].name}</p>${infoHtml()}</div>`;
+  app.innerHTML=`<div class="ww-night"><div class="moon"></div><div class="stars"></div><div class="step">${ui.introDone?`${R[role].icon} ${R[role].name}이(가) 깨어납니다…`:"밤이 되었습니다"}</div><div class="bar" style="height:4px;background:#ffffff22;border-radius:2px;margin:6px 0"><div id="nb" style="height:100%;width:0;background:#ffce79;border-radius:2px"></div></div></div>${body}`;
+}
+function drawDay(){
+  const ready=S.ready[me];
+  app.innerHTML=`<div class="ww-panel"><h2 class="ww-title">☀️ 낮 — 토론 시간</h2><div class="ww-timer" id="tm">${fmt(DAY_MS)}</div>
+  <p class="ww-sub">말로 토론하세요. 누가 늑대인간일까요? 거짓말도 전략이에요.</p>
+  <div class="ww-row">${[...Array(np).keys()].map(p=>seat(p,{cls:(S.ready[p]?"ready":"")+(S.gone[p]?" dead":"")})).join("")}</div></div>
+  <div class="ww-panel">${myRoleBox()}${infoHtml()}<div class="ww-sub">이번 판 역할 구성</div><div class="ww-roster">${rolesInPlay()}</div></div>
+  <div class="ww-panel"><button class="ww-btn" id="rdy" ${ready?"disabled":""}>${ready?"다른 사람을 기다리는 중…":"투표하러 가기"}</button></div>`;
+}
+function drawVote(){
+  const v=S.votes[me];
+  app.innerHTML=`<div class="ww-panel"><h2 class="ww-title">🗳️ 투표 — 누구를 처형할까요?</h2><div class="ww-timer" id="tm">${fmt(VOTE_MS)}</div>
+  <div class="ww-row">${[...Array(np).keys()].filter(p=>p!==me).map(p=>`<span class="pk" data-vt="${p}">${seat(p,{cls:(ui.vt===p||v===p)?"voted":""})}</span>`).join("")}</div>
+  ${v===null?`<button class="ww-btn" id="vt" ${ui.vt===undefined?"disabled":""}>투표하기</button>`:`<p class="ww-sub">투표했어요. 모두의 투표를 기다리는 중…(${S.votes.filter(x=>x!==null).length}/${np})</p>`}</div>
+  <div class="ww-panel">${myRoleBox()}${infoHtml()}</div>`;
+}
+function drawResult(){
+  const r=S.result,mineR=r.players[me],win=mineR.win;
+  if(!shownResult){shownResult=true;setTimeout(()=>{snd(win?"win":"lose");try{win?FX.confetti():0}catch(e){}if(ctx&&ctx.isHost)ctx.finish()},1200)}
+  const head={village:"🏡 시민 팀 승리!",wolf:"🐺 늑대 팀 승리!",tanner:"💀 무두장이 승리!",none:"무승부"}[r.headline];
+  const arrows=r.players.map(q=>`<div class="vl">${nm(q.p)} → ${q.vote>=0?nm(q.vote):"기권"}</div>`).join("");
+  app.innerHTML=`<div class="ww-result ${win?"win":"lose"} team-${r.headline==="wolf"?"wolf":r.headline==="tanner"?"tanner":"village"}"><h2 class="ww-title">${head}</h2><div class="ww-sub">${win?"🎉 당신은 이겼어요!":"😢 당신은 졌어요"}${r.noWolf?" · 플레이어 중 늑대인간이 없었어요":""}</div></div>
+  <div class="ww-panel"><div class="ww-sub">최종 카드(처음 역할 → 최종 역할)</div><div class="ww-grid">${r.players.map(q=>`<div>${card(q.role,{cls:"flip"+(q.dead?" dead":""),tag:(q.orig!==q.role?R[q.orig].name+" → ":"")+nm(q.p)+(q.win?" ✔":"")})}<div class="ww-sub">${q.votes}표${q.dead?" · 처형":""}</div></div>`).join("")}</div>
+  <div class="ww-sub">가운데 카드</div><div class="ww-center">${r.center.map((c,i)=>card(c,{lbl:"가운데 "+(i+1)})).join("")}</div></div>
+  <div class="ww-panel"><div class="ww-vote-arrows">${arrows}</div><div class="ww-row"><button class="ww-btn" id="bye">방 나가기</button></div></div>`;
+}
+
+// ───── 입력 ─────
+function bind(){
+  const $=id=>document.getElementById(id);
+  if($("ok"))$("ok").onclick=()=>{ui.introDone=1;snd("reveal");draw()};
+  document.querySelectorAll("[data-pk]").forEach(e=>e.onclick=()=>{
+    const t=e.dataset.pk,id=+t.slice(1),role=S.steps[S.step],isC=t[0]==="c";
+    const key=isC?"selc":"sel",need=isC?(role==="seer"?2:1):(role==="troublemaker"?2:1);
+    let a=(ui[key]||[]).slice();const i=a.indexOf(id);
+    if(i>=0)a.splice(i,1);else{a.push(id);if(a.length>need)a.shift()}
+    ui[key]=a;draw();
+  });
+  if($("mp"))$("mp").onclick=()=>{ui.mode="p";ui.selc=[];draw()};
+  if($("mc"))$("mc").onclick=()=>{ui.mode="c";ui.sel=[];draw()};
+  if($("act"))$("act").onclick=()=>{
+    const role=S.steps[S.step],sel=ui.sel||[],sc=ui.selc||[];let a=null;
+    if(role==="werewolf"||role==="drunk")a={c:sc[0]};
+    else if(role==="seer")a=(ui.mode==="c")?{c:sc.slice().sort()}:{t:sel[0]};
+    else if(role==="robber")a={t:sel[0]};
+    else if(role==="troublemaker")a={a:sel[0],b:sel[1]};
+    if(!a)return;
+    snd(role==="troublemaker"||role==="robber"||role==="drunk"?"swap":"peek");
+    ui.sel=[];ui.selc=[];ui.mode="";put("a"+S.step+"_"+me,a);
+  };
+  if($("skp"))$("skp").onclick=()=>{ui.sel=[];ui.selc=[];put("a"+S.step+"_"+me,{skip:1})};
+  if($("rdy"))$("rdy").onclick=()=>{snd("tick");put("r"+me,1)};
+  document.querySelectorAll("[data-vt]").forEach(e=>e.onclick=()=>{ui.vt=+e.dataset.vt;draw()});
+  if($("vt"))$("vt").onclick=()=>{snd("vote");const t=ui.vt;if(t===undefined)return;put("v"+me,t)};
+  if($("bye"))$("bye").onclick=()=>{const c=ctx;stop();c.leave();home()};
+}
+home();
+})();
+</script>
+</body></html>
