@@ -264,3 +264,7 @@ body.s2{background:url("img/ui/page_bg.webp") center top/cover no-repeat fixed,r
   .s2-wrap.prep-layout .s2-hint{display:none}
   .s2-wrap:not(.prep-layout) .s2-btns .s2-btn,.s2-row2 .s2-btn.sm{min-height:48px;font-size:15px}
 }
+
+/* 전장 안 병사(z-index 68+)가 모달 위로 뜨지 않도록 전장을 독립 스태킹 컨텍스트로, 모달은 최상위로 */
+.s2-field{isolation:isolate}
+.s2-modal{z-index:1000}
