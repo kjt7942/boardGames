@@ -171,6 +171,27 @@ button.s2-card:disabled{opacity:.5;filter:grayscale(.6)}
 .s2-u.dying .bd.sheet .sp,.s2-e.dying .bd.sheet .sp,.s2-u.dead .bd.sheet .sp{animation:none;background-position:100% 100%}
 .s2-u.dying .bd.sheet,.s2-e.dying .bd.sheet{animation:dieS .6s ease-in forwards}
 .s2-u.dead:not(.dying) .bd.sheet{opacity:.55;transform:none;animation:none}
+
+/* Compact portrait prep view: keep the reel and formation field in view together. */
+@media(max-width:700px) and (orientation:portrait){
+  .s2-wrap.prep-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px;align-items:start}
+  .s2-wrap.prep-layout>.s2-hud{grid-column:1/-1;grid-row:1}
+  .s2-wrap.prep-layout>.col1,.s2-wrap.prep-layout>.col2{display:contents}
+  .s2-wrap.prep-layout>.col1>.s2-cab{grid-column:1;grid-row:2;width:100%;aspect-ratio:960/1000;margin:0}
+  .s2-wrap.prep-layout>.col2>.s2-field{grid-column:2;grid-row:2;align-self:center;aspect-ratio:1.42;width:100%}
+  .s2-wrap.prep-layout .s2-nudge{grid-column:1/-1;grid-row:3;width:100%;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px;align-items:center}
+  .s2-wrap.prep-layout .s2-nlab{min-width:92px;padding:4px 8px;font-size:13px}
+  .s2-wrap.prep-layout .s2-ncols{width:100%;gap:6px}
+  .s2-wrap.prep-layout .s2-nc{gap:1px}
+  .s2-wrap.prep-layout .s2-nb,.s2-wrap.prep-layout .s2-nb:hover{width:100%;max-width:46px;min-height:0}
+  .s2-wrap.prep-layout .s2-nudge>.s2-hint{display:none}
+  .s2-wrap.prep-layout>.col1>.s2-hint{display:none}
+  .s2-wrap.prep-layout .s2-btns{grid-column:1/-1;grid-row:4;gap:5px}
+  .s2-wrap.prep-layout .s2-btns .s2-btn{min-height:60px}
+  .s2-wrap.prep-layout .s2-btn .t{font-size:18px}
+  .s2-wrap.prep-layout>.col2>.s2-inv{grid-column:1/-1;grid-row:5;grid-auto-flow:column;grid-auto-columns:minmax(48px,1fr);grid-template-columns:none;gap:4px;padding:5px;overflow-x:auto}
+  .s2-wrap.prep-layout>.col2>.s2-mates,.s2-wrap.prep-layout>.col2>.s2-last{grid-column:1/-1}
+}
 @keyframes shIdle{0%{background-position:0 100%}50%{background-position:33.333% 100%}}
 @keyframes shWalk{0%{background-position:0 0}25%{background-position:33.333% 0}50%{background-position:66.667% 0}75%{background-position:100% 0}}
 @keyframes shAtk{0%{background-position:0 50%}25%{background-position:33.333% 50%}50%{background-position:66.667% 50%}75%,100%{background-position:100% 50%}}
@@ -221,3 +242,25 @@ body.s2{background:url("img/ui/page_bg.webp") center top/cover no-repeat fixed,r
 .s2-slot.empty{background-image:url("img/ui/slot_frame_empty.webp")}
 .s2-slot img{width:68%;height:68%;image-rendering:pixelated}
 .s2-slot i{position:absolute;left:0;right:0;bottom:2px;font-style:normal;font-size:9px;font-weight:800;text-align:center;color:#ffe9a0;text-shadow:0 1px 0 #000;white-space:nowrap;overflow:hidden}
+
+/* 버튼 글자: 전역 .bg-game button 색(어두운 글자)이 덮어쓰지 못하게 우선순위를 올리고, 외곽선으로 가독성 확보 */
+.bg-game .s2-btn,.bg-game .s2-btn .t{color:#fff;-webkit-text-stroke:0;text-shadow:0 2px 0 #000,0 0 3px #000,1px 1px 0 #000,-1px 1px 0 #000,1px -1px 0 #000,-1px -1px 0 #000;letter-spacing:.02em}
+.bg-game .s2-btn.gold,.bg-game .s2-btn.gold .t{color:#fff8dc;text-shadow:0 2px 0 #4a2a00,0 0 3px #4a2a00,1px 1px 0 #4a2a00,-1px 1px 0 #4a2a00,1px -1px 0 #4a2a00,-1px -1px 0 #4a2a00}
+.bg-game .s2-btn .pill{color:#fff3c0}
+.bg-game .s2-btn:disabled{opacity:1;filter:grayscale(.45) brightness(.8)}
+.bg-game .s2-btn:disabled,.bg-game .s2-btn:disabled .t{color:#f1e6d0}
+
+/* 세로 폰: 스크롤 없이 한 화면에 (스테이지를 화면 높이에 맞춤) */
+@media(max-width:700px) and (orientation:portrait){
+  .s2-stage{height:100dvh;max-height:100dvh;overflow:hidden;padding:4px 6px calc(4px + env(safe-area-inset-bottom));box-sizing:border-box;display:flex;flex-direction:column}
+  .s2-wrap{flex:1 1 auto;min-height:0;gap:5px}
+  .s2-hud{gap:4px}
+  .chip,.chipw{min-height:38px;font-size:15px}
+  .chip img,.chipw img{width:22px;height:22px}
+  .s2-wrap.prep-layout{align-content:start}
+  .s2-wrap.prep-layout .s2-btns .s2-btn{min-height:52px}
+  .s2-wrap.prep-layout .s2-btn .t{font-size:17px}
+  .s2-wrap.prep-layout .s2-btn .pill{margin-top:0;padding:1px 12px;font-size:13px}
+  .s2-wrap.prep-layout .s2-hint{display:none}
+  .s2-wrap:not(.prep-layout) .s2-btns .s2-btn,.s2-row2 .s2-btn.sm{min-height:48px;font-size:15px}
+}

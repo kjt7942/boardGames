@@ -137,7 +137,7 @@ function draw(){
   const coreChips=P.cores.map(c=>`<span class="s2-chip" title="${esc(E.CORES[c].d)}">${imgTag(`img/core/${c}.webp`,"✨")}${E.CORES[c].name}</span>`).join("");
   const itemChips=P.items.map(c=>`<span class="s2-chip" title="${esc(E.ITEMS[c].d)}">${imgTag(`img/item/${c}.webp`,"🎒")}${E.ITEMS[c].name}</span>`).join("");
   const unitCap=`${P.army.length}/${E.capOf(P)}`;
-  app.innerHTML=`<div class="s2-wrap">${hud(S,P,false)}
+  app.innerHTML=`<div class="s2-wrap prep-layout">${hud(S,P,false)}
   <div class="col1"><div class="s2-cab"><div class="s2-grid">${cells}</div><button class="s2-lever" id="s2Lever" ${dis||(!free&&P.gold<cost)?"disabled":""} aria-label="레버"></button></div>
   ${ng}
   <div class="s2-hint">🃏 <b>조커</b>는 어떤 심볼로도 인정돼요 · 빛나는 줄마다 병사 1명 소환</div>
