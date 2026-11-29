@@ -35,7 +35,7 @@ const TNAME={crit:"치명",pierce:"관통",guard:"수호",splash:"범위",thorns
 const TIMG={crit:"crit",pierce:"pierce",guard:"guard",splash:"splash",thorns:"thorns",swift:"swift",aura:"guard",heal:"vamp"};
 const imgTag=(src,emo,cls)=>`<img class="${cls||"spr"}" src="${src}" alt="" onerror="this.outerHTML='<span class=&quot;emo&quot;>${emo}</span>'">`;
 const unitKey=u=>u.cls+(u.evo&&u.cls!=="pr"?"_"+u.evo:"");
-const AV="3";
+const AV="4";
 const unitImg=(u,cls)=>imgTag(`img/units/${unitKey(u)}.webp?v=${AV}`,EMO[u.cls],cls);
 const enemyImg=(id,cls)=>imgTag(`img/enemies/${id}.webp?v=${AV}`,EMO[id],cls);
 const sheetOK={},sheetTry={};
@@ -88,20 +88,25 @@ function onData(x){
   else if(phase==="wait"||phase==="end")draw();
 }
 const modalOpen=()=>!!modal;
-function prepMs(){return ctx&&ctx.isSolo?120000:75000}
+function prepMs(){return 90000}
 function enterPrep(){
   phase="prep";acts=[];sel=0;modal="";absorbSrc=0;nudgeMode=false;winLines=[];
   committed=!!(base&&DATA["d"+base.w+"_"+me]!==undefined);
   work=E.clone(base);
   if(committed&&DATA["d"+base.w+"_"+me])DATA["d"+base.w+"_"+me].forEach(a=>E.act(work,me,a));
   timerEnd=Date.now()+prepMs();clearInterval(tickT);tickT=setInterval(timerTick,500);
-  if(ctx&&ctx.isHost){clearTimeout(hostT);const r=base.w;hostT=setTimeout(()=>{if(ctx&&base&&base.w===r&&!complete(r))ctx.put("adv"+r,1)},prepMs()+800)}
+  if(ctx&&ctx.isHost&&!ctx.isSolo){clearTimeout(hostT);const r=base.w;hostT=setTimeout(()=>{if(ctx&&base&&base.w===r&&!complete(r))ctx.put("adv"+r,1)},prepMs()+4000)}
   if(ctx&&ctx.isSolo&&np>1&&!committed){botT.forEach(clearTimeout);botT=[];for(let p=1;p<np;p++){const r=base.w;botT.push(setTimeout(()=>{if(ctx&&base&&base.w===r&&DATA["d"+r+"_"+p]===undefined)ctx.put("d"+r+"_"+p,E.botPlan(base,p))},2500+p*1800))}}
   music("prep_loop");snd("wave_start",.7);
   if(work.P[me].offer)modal="core";
   draw();
 }
-function timerTick(){const el=document.getElementById("s2Timer");if(!el)return;const s=Math.max(0,Math.ceil((timerEnd-Date.now())/1000));el.textContent=committed?"대기":Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}
+function timerTick(){
+  const el=document.getElementById("s2Timer");if(!el)return;
+  if(ctx&&ctx.isSolo){el.textContent=committed?"대기":"제한 없음";return}
+  const s=Math.max(0,Math.ceil((timerEnd-Date.now())/1000));el.textContent=committed?"대기":Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+  if(s<=0&&!committed&&phase==="prep")commit(); // 시간이 끝나면 내가 한 행동을 자동 제출 (사라지지 않도록)
+}
 function send(a){
   if(phase!=="prep"||committed)return null;
   const r=E.act(work,me,a);if(!r||r.err)return null;acts.push(a);return r;
@@ -112,8 +117,9 @@ function commit(){
 
 // ───── 화면 ─────
 function hud(S,P,battle){
-  const w=Math.min(S.w+1,E.WAVES_N);
-  return `<div class="s2-hud"><div class="c"><img src="img/ui/ic_gold.webp" alt="">${P.gold}</div><div class="c"><img src="img/ui/ic_gem.webp" alt="">${P.gem}</div><div class="c lv"><img src="img/ui/ic_heart.webp" alt="">${S.lives}</div><div class="c">⚔️ ${w}/${E.WAVES_N}</div><div class="c tm" id="s2Timer">${battle?"전투":""}</div></div>`;
+  const w=Math.min(S.w+1,E.WAVES_N),n=P.army.length;
+  return `<div class="s2-hud"><div class="s2-chips4"><div class="chip"><img src="img/ui/ic_gold.webp" alt=""><b>${P.gold}</b></div><div class="chip"><img src="img/ui/ic_gem.webp" alt=""><b>${P.gem}</b></div><div class="chip"><img src="img/ui/ic_unit.webp" alt=""><b>${n}/${E.capOf(P)}</b></div><div class="chip lv"><img src="img/ui/ic_heart.webp" alt=""><b>${S.lives}</b></div></div>
+  <div class="s2-chips2"><div class="chipw s2-wave"><img src="img/ui/ic_wave.webp" alt="">웨이브 <b>${w}</b> / ${E.WAVES_N}</div><div class="chipw tm"><img src="img/ui/ic_timer.webp" alt=""><span id="s2Timer">${battle?"전투":""}</span></div></div></div>`;
 }
 function fieldUnitHtml(u,mine,selId){
   return `<div class="s2-u ${mine?"mine":"mate"}${selId===u.id?" sel":""}" data-u="${u.id}" style="left:${u.x/100}%;top:calc(var(--gy) + ${u.y*10}% + ${((u.p||0)*2)}%);z-index:${68+u.y*10+(u.p||0)*2}"><div class="bd" data-k="${unitKey(u)}" style="--dl:${(u.id%7)*-.13}s">${unitImg(u)}<div class="sp"></div></div><span class="lvb">${u.lv}</span></div>`;
@@ -135,16 +141,20 @@ function draw(){
   <div class="col1"><div class="s2-cab"><div class="s2-grid">${cells}</div><button class="s2-lever" id="s2Lever" ${dis||(!free&&P.gold<cost)?"disabled":""} aria-label="레버"></button></div>
   ${ng}
   <div class="s2-hint">🃏 <b>조커</b>는 어떤 심볼로도 인정돼요 · 빛나는 줄마다 병사 1명 소환</div>
-  <div class="s2-btns"><button class="s2-btn gold" id="s2Spin" ${dis||(!free&&P.gold<cost)?"disabled":""}>🎰 스핀<small>${free?"무료 "+free:"💰 "+cost}</small></button>
-   <button class="s2-btn red" id="s2Go" ${dis?"disabled":""}>${committed?"⏳ 대기 중":"⚔️ 전투 시작"}</button></div>
-  <div class="s2-tools"><button class="s2-btn dark sm" id="s2Absorb" ${dis||P.army.length<2?"disabled":""}>⚗️ 병사·흡수</button><button class="s2-btn dark sm" id="s2Shop" ${dis?"disabled":""}>🛒 상점${P.offer?" ·🎁":""}</button></div></div>
-  <div class="col2"><div class="s2-field prep" id="s2Field"><div class="s2-castle"></div><div class="s2-gate"></div>${mates}${mine}</div>
-  <div class="s2-chips"><span class="dim" style="align-self:center">병사 ${unitCap}</span>${coreChips}${itemChips}${coreChips||itemChips?"":"<span class='dim' style='align-self:center'>코어·장비 없음</span>"}</div>
+  <div class="s2-btns"><button class="s2-btn gold" id="s2Spin" ${dis||(!free&&P.gold<cost)?"disabled":""}><span class="t">🎰 스핀</span><span class="pill">${free?"무료 "+free:"💰 "+cost}</span></button>
+   <button class="s2-btn red" id="s2Go" ${dis?"disabled":""}><span class="t">${committed?"⏳ 대기 중":"⚔️ 전투 시작"}</span></button></div></div>
+  <div class="col2"><div class="s2-field prep" id="s2Field"><div class="s2-castle"></div><div class="s2-gate"></div>${mates}${mine}<button class="s2-round abs" id="s2Absorb" ${dis||P.army.length<1?"disabled":""}><span>병사·흡수</span></button><button class="s2-round shop" id="s2Shop" ${dis?"disabled":""}><span>상점${P.offer?" 🎁":""}</span></button></div>
+  <div class="s2-inv">${invSlots(P)}</div>
   ${mateInfo?`<div class="s2-mates">${mateInfo}</div>`:""}
   ${base.hist.length?`<div class="s2-last">지난 웨이브: 처치 ${base.hist[base.hist.length-1].kills} · 성 피해 ${base.hist[base.hist.length-1].leaks}</div>`:""}</div></div>${modalHtml(S,P)}`;
   const wv=E.WAVES[Math.min(S.w,E.WAVES_N-1)];
   PKUI.msg(phase==="end"?(base.over===1?"🎉 승리!":"💀 패배"):committed?"모두 준비되면 전투가 시작돼요":wv.t==="j"?"⚖️ 이번 웨이브는 심판! 뚫리면 즉시 패배예요":wv.t==="b"?"😈 마지막 웨이브, 마왕이 나타납니다!":"🎰 스핀으로 병사를 모으고, 전장에서 위치를 정해요",phase==="end"?(base.over===1?"good":"bad"):"");
   bind();timerTick();useSheets(app);
+}
+function invSlots(P){
+  const all=P.cores.map(c=>({n:E.CORES[c].name,d:E.CORES[c].d,i:`img/core/${c}.webp`})).concat(P.items.map(c=>({n:E.ITEMS[c].name,d:E.ITEMS[c].d,i:`img/item/${c}.webp`})));
+  const n=Math.max(5,Math.ceil(all.length/5)*5);
+  return Array.from({length:n},(_,k)=>{const x=all[k];return x?`<div class="s2-slot" title="${esc(x.n+": "+x.d)}">${imgTag(x.i,"✨")}<i>${esc(x.n)}</i></div>`:`<div class="s2-slot empty"></div>`}).join("");
 }
 function modalHtml(S,P){
   if(!modal||phase!=="prep")return "";

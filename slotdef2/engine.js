@@ -230,7 +230,7 @@
 
   // ───────── 전투 ─────────
   function waveFor(S) {
-    const wv = WAVES[Math.min(S.w, WAVES_N - 1)], cm = 100 + 80 * (S.np - 1), hm = 100 + 32 * (S.np - 1) + 4 * S.w, out = [];
+    const wv = WAVES[Math.min(S.w, WAVES_N - 1)], cm = 100 + 120 * (S.np - 1), hm = 300 + 180 * (S.np - 1) + 12 * S.w, out = [];
     wv.g.forEach(([id, n]) => {
       const big = id === "j1" || id === "b1", cnt = big ? 1 : Math.max(1, Math.round(n * cm / 100));
       for (let i = 0; i < cnt; i++) out.push({ id, hpm: big ? 100 + 70 * (S.np - 1) : hm });
@@ -272,6 +272,10 @@
       // 아군 행동
       for (const u of units) {
         if (!u.alive) continue;
+        // 이동: 근접은 적에게 붙고, 원거리는 사거리 안쪽까지 전진해서 (근접 뒤에서) 싸운다
+        { let ne = null, nd = 1e9; for (const e of E) if (e.alive && e.x > u.x - 200) { const d = e.x - u.x; if (d < nd) { nd = d; ne = e; } }
+          const stop = u.rng <= 1500 ? u.rng - 50 : Math.min(u.rng - 300, 2100);
+          if (ne && nd > stop && u.x < 9500) u.x += Math.min(40, nd - stop); }
         if (u.cd > 0) { u.cd--; continue; }
         if (u.heal) {
           let tg = null, br = 101;
@@ -280,10 +284,7 @@
         }
         let tg = null, bd = 1e9;
         for (const e of E) if (e.alive && e.x > u.x - 200) { const d = e.x - u.x; if (d <= u.rng && d < bd) { bd = d; tg = e; } }
-        if (!tg) {
-          if (u.rng <= 1500) { let ne = null, nd = 1e9; for (const e of E) if (e.alive && e.x > u.x && e.x - u.x < nd) { nd = e.x - u.x; ne = e; } if (ne && u.x < 9500) u.x += Math.min(40, nd - u.rng + 50 > 0 ? nd - u.rng + 50 : 0); }
-          continue;
-        }
+        if (!tg) continue;
         u.hits++; let dm = dmgOf(u.atk, tg.def), crit = 0; if (u.tr.indexOf("crit") >= 0 && u.hits % 4 === 0) { dm *= 2; crit = 1; }
         const aoe = u.tr.indexOf("splash") >= 0 ? (u.tr.filter(x => x === "splash").length > 1 ? 1100 : 700) : 0, hit = [tg];
         if (aoe) { for (const e of E) if (e.alive && e !== tg && Math.abs(e.x - tg.x) <= aoe) hit.push(e); }

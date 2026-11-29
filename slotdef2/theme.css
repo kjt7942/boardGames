@@ -191,3 +191,33 @@ button.s2-card:disabled{opacity:.5;filter:grayscale(.6)}
 .s2-nb:active:not(:disabled){background-image:url("img/ui/nudge_pressed.webp")!important;transform:translateY(2px)}
 .s2-nb.dn:active:not(:disabled){transform:scaleY(-1) translateY(2px)}
 .s2-nb:disabled{filter:grayscale(1) brightness(.6);opacity:.65}
+
+/* ===== v2: 시안(phone_prep.png)에 맞춘 화면 ===== */
+body.s2{background:url("img/ui/page_bg.webp") center top/cover no-repeat fixed,radial-gradient(circle at 50% 0%,#4a2a55 0%,#241432 52%,#0d0916 100%)}
+.s2-hud{display:flex!important;flex-direction:column;gap:6px;background:none!important;border:0!important;padding:0!important;border-radius:0}
+.s2-chips4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.s2-chips2{display:grid;grid-template-columns:1.3fr 1fr;gap:6px}
+.chip,.chipw{display:flex;align-items:center;justify-content:center;gap:5px;min-height:46px;padding:2px 8px;background:url("img/ui/chip_frame.webp") 0 0/100% 100% no-repeat,linear-gradient(#3a1f33,#241225);border-radius:10px;font-weight:900;font-size:17px;color:#fff;text-shadow:0 2px 0 #000a;white-space:nowrap}
+.chipw{background-image:url("img/ui/chip_frame_wide.webp"),linear-gradient(#3a1f33,#241225);font-size:15px}
+.chip img,.chipw img{width:26px;height:26px;image-rendering:pixelated;flex:none}
+.chip.lv b{color:#ff9b9b}.chipw.tm{color:#ffd8a0}
+.s2-btns{grid-template-columns:1.25fr 1fr;gap:8px}
+.s2-btn.gold,.s2-btn.red,.s2-btn.purple,.s2-btn.dark,.s2-btn.green{border:0!important;box-shadow:none!important;background-size:100% 100%!important;background-repeat:no-repeat!important;background-position:center!important;min-height:78px;text-shadow:0 2px 0 #0009}
+.s2-btn.gold{background-image:url("img/ui/plaque_gold.webp")!important;color:#3a2200;text-shadow:none}
+.s2-btn.red{background-image:url("img/ui/plaque_red.webp")!important}
+.s2-btn.purple{background-image:url("img/ui/plaque_purple.webp")!important}
+.s2-btn.dark{background-image:url("img/ui/plaque_dark.webp")!important}
+.s2-btn.green{background-image:url("img/ui/plaque_green.webp")!important}
+.s2-btn.sm{min-height:56px}
+.s2-btn .t{display:block;font-size:22px;font-weight:900}
+.s2-btn .pill{display:inline-block;margin-top:2px;min-width:92px;padding:3px 14px;background:url("img/ui/pill_gold.webp") 0 0/100% 100% no-repeat,#5a3a10;border-radius:14px;color:#fff3c0;font-size:15px;font-weight:900;text-shadow:0 2px 0 #000}
+.s2-round,.s2-round:hover{position:absolute;bottom:3%;z-index:12;width:22%;max-width:92px;aspect-ratio:1;border:0!important;padding:0;box-shadow:none!important;background:url("img/ui/round_absorb.webp") center/contain no-repeat!important;color:#fff;font-weight:900;font-size:11px;display:flex;align-items:flex-end;justify-content:center;min-height:0}
+.s2-round.abs{left:39%}
+.s2-round.shop,.s2-round.shop:hover{right:3%;background-image:url("img/ui/round_shop.webp")!important}
+.s2-round span{background:#2a1228cc;border:1px solid #c9993a;border-radius:8px;padding:0 6px;margin-bottom:-6px;white-space:nowrap;text-shadow:0 1px 0 #000}
+.s2-round:disabled{filter:grayscale(1) brightness(.65)}
+.s2-inv{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:8px;background:linear-gradient(#2a1630dd,#150b1cdd);border:2px solid #c9993a;border-radius:12px}
+.s2-slot{position:relative;aspect-ratio:1;background:url("img/ui/slot_frame.webp") 0 0/100% 100% no-repeat,#1c1024;border-radius:8px;display:flex;align-items:center;justify-content:center}
+.s2-slot.empty{background-image:url("img/ui/slot_frame_empty.webp")}
+.s2-slot img{width:68%;height:68%;image-rendering:pixelated}
+.s2-slot i{position:absolute;left:0;right:0;bottom:2px;font-style:normal;font-size:9px;font-weight:800;text-align:center;color:#ffe9a0;text-shadow:0 1px 0 #000;white-space:nowrap;overflow:hidden}
