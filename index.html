@@ -300,7 +300,7 @@ $("#strip").innerHTML=GAMES.filter(g=>!FEAT.includes(g)).concat(FEAT.slice(1,4))
 // 전체
 const CATS=["전체","보드","카드","화투","추리","협동"];let cat="전체";
 function grid(){
-  $("#chips").innerHTML=CATS.map(c=>`<button class="${c===cat?"on":""}" data-c="${c}">${{전체:"✨",보드:"♟️",카드:"🃏",화투:"🎴",추리:"🧠"}[c]} ${c}</button>`).join("");
+  $("#chips").innerHTML=CATS.map(c=>`<button class="${c===cat?"on":""}" data-c="${c}">${{전체:"✨",보드:"♟️",카드:"🃏",화투:"🎴",추리:"🧠",협동:"🤝"}[c]} ${c}</button>`).join("");
   $("#grid").innerHTML=GAMES.filter(g=>cat==="전체"||g.cat===cat).map(g=>`<a class="card" href="${g.path}" style="--c:${g.color}">${g.nw?NB:""}<div class="ci">${g.img?`<img src="${g.img}" alt="">`:g.icon}</div><div><b>${g.name}</b><p>${g.desc}</p><div class="tg"><span>${pl(g)}</span>${g.online===false?"<span>👥 한 기기</span>":"<span>🤖 혼자</span><span>🌐 온라인</span>"}</div></div></a>`).join("");
 }
 grid();
