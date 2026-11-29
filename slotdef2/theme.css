@@ -24,9 +24,7 @@ body.s2{background:radial-gradient(circle at 50% 0%,#4a2a55 0%,#241432 52%,#0d09
 .s2-lever,.s2-lever:hover,.s2-lever:active{position:absolute;right:-2%;top:27%;width:12%;aspect-ratio:200/420;border:0!important;padding:0;min-height:0;box-shadow:none!important;cursor:pointer;background:url("img/ui/lever.webp") 0 0/200% 100% no-repeat!important}
 .s2-lever.pull,.s2-lever.pull:hover{background-position:100% 0!important}
 .s2-lever:disabled{opacity:.5}
-.s2-ngrow{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 8%}
-.s2-ngrow button{min-height:44px;background:#2d1a44;border:2px solid #9a6cff;border-radius:10px;color:#fff;font-size:18px;font-weight:800}
-.s2-btns{display:grid;grid-template-columns:1.25fr 1fr 1.25fr;gap:6px}
+.s2-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .s2-btn{min-height:56px;border:0;border-radius:12px;color:#fff;font-weight:900;font-size:15px;line-height:1.2;padding:4px 6px;text-shadow:0 2px 0 #0008;background-size:100% 100%;background-repeat:no-repeat;background-position:center}
 .s2-btn small{display:block;font-size:12px;font-weight:700;opacity:.92}
 .s2-btn:disabled{filter:grayscale(.7) brightness(.7);opacity:.7}
@@ -156,3 +154,40 @@ button.s2-card:disabled{opacity:.5;filter:grayscale(.6)}
 @keyframes spawn{from{opacity:0;margin-left:6%}to{opacity:1;margin-left:0}}
 .s2-u.dead:not(.dying) .bd{opacity:.2;transform:rotate(78deg) translateY(14%)}
 @media(prefers-reduced-motion:reduce){.s2-u .bd,.s2-e .bd{animation:none!important}}
+
+/* 컷 애니메이션 (img/anim/<id>.webp : 4x3 시트 — 행0 걷기, 행1 공격, 행2 대기2·피격·쓰러짐) */
+.bd .sp{display:none}
+.bd.sheet img.spr,.bd.sheet .emo{display:none}
+.bd.sheet .sp{display:block;width:100%;height:100%;background-image:var(--sh);background-size:400% 300%;background-repeat:no-repeat;image-rendering:pixelated;animation:shIdle 1.1s steps(1,end) infinite;animation-delay:var(--dl,0s)}
+.s2-u .bd.sheet,.s2-e .bd.sheet,.s2-u.walk .bd.sheet,.s2-e.walk .bd.sheet{animation:none}
+.s2-u.walk .bd.sheet .sp,.s2-e.walk .bd.sheet .sp{animation:shWalk .5s steps(1,end) infinite}
+.s2-u.atk .bd.sheet .sp,.s2-e.atk .bd.sheet .sp,.s2-u.cast .bd.sheet .sp{animation:shAtk .3s steps(1,end) forwards}
+.s2-u.atk .bd.sheet{animation:lungeS .3s ease-out}
+.s2-e.atk .bd.sheet{animation:lungeSL .3s ease-out}
+.s2-u.cast .bd.sheet{animation:none}
+.s2-u.hurt .bd.sheet .sp,.s2-e.hurt .bd.sheet .sp{animation:none;background-position:66.667% 100%}
+.s2-u.hurt .bd.sheet{animation:hurtS .22s ease-out}
+.s2-e.hurt .bd.sheet{animation:hurtSR .22s ease-out}
+.s2-u.dying .bd.sheet .sp,.s2-e.dying .bd.sheet .sp,.s2-u.dead .bd.sheet .sp{animation:none;background-position:100% 100%}
+.s2-u.dying .bd.sheet,.s2-e.dying .bd.sheet{animation:dieS .6s ease-in forwards}
+.s2-u.dead:not(.dying) .bd.sheet{opacity:.55;transform:none;animation:none}
+@keyframes shIdle{0%{background-position:0 100%}50%{background-position:33.333% 100%}}
+@keyframes shWalk{0%{background-position:0 0}25%{background-position:33.333% 0}50%{background-position:66.667% 0}75%{background-position:100% 0}}
+@keyframes shAtk{0%{background-position:0 50%}25%{background-position:33.333% 50%}50%{background-position:66.667% 50%}75%,100%{background-position:100% 50%}}
+@keyframes lungeS{0%{transform:translateX(0)}40%{transform:translateX(10%)}100%{transform:translateX(0)}}
+@keyframes lungeSL{0%{transform:translateX(0)}40%{transform:translateX(-10%)}100%{transform:translateX(0)}}
+@keyframes hurtS{0%{transform:translateX(0)}30%{transform:translateX(-7%);filter:brightness(2)}100%{transform:translateX(0)}}
+@keyframes hurtSR{0%{transform:translateX(0)}30%{transform:translateX(7%);filter:brightness(2)}100%{transform:translateX(0)}}
+@keyframes dieS{0%{opacity:1}55%{opacity:1}100%{opacity:0}}
+
+/* 넛지 (항상 표시) */
+.s2-nudge{width:min(100%,400px);margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:4px}
+.s2-nlab{min-width:150px;text-align:center;font-weight:900;font-size:15px;padding:6px 18px;background:url("img/ui/nudge_badge.webp") center/100% 100% no-repeat;color:#ffe9a0;text-shadow:0 2px 0 #000a}
+.s2-nlab .cnt{margin-left:6px;color:#fff}.s2-nlab .cnt.zero{color:#ff8f8f}
+.s2-ncols{display:grid;grid-template-columns:repeat(3,1fr);gap:3%;width:60.4%}
+.s2-nc{display:flex;flex-direction:column;align-items:center;gap:4px}
+.s2-nb,.s2-nb:hover{width:100%;max-width:64px;aspect-ratio:1;min-height:44px;border:0!important;padding:0;box-shadow:none!important;background:url("img/ui/nudge_up.webp") center/contain no-repeat!important;cursor:pointer}
+.s2-nb.dn,.s2-nb.dn:hover{background-image:url("img/ui/nudge_down.webp")!important}
+.s2-nb:active:not(:disabled){background-image:url("img/ui/nudge_pressed.webp")!important;transform:translateY(2px)}
+.s2-nb.dn:active:not(:disabled){transform:scaleY(-1) translateY(2px)}
+.s2-nb:disabled{filter:grayscale(1) brightness(.6);opacity:.65}
