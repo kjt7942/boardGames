@@ -9,7 +9,7 @@
   else root.SD2 = factory();
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
-  const WAVES_N = 10, LANE = 10000, TICK_MAX = 900, MAXLV = 5, WILD = 6, GAP = 5;
+  const WAVES_N = 20, LANE = 10000, TICK_MAX = 900, MAXLV = 5, AWAKEN_MAX = 8, WILD = 6, GAP = 5;
   const CLS = ["sw", "bw", "sh", "st", "sp", "hs"];
   const CLASSES = {
     sw: { name: "전사", hp: 230, atk: 20, def: 2, spd: 8, rng: 700, x: 3300, trait: "crit", role: "melee" },
@@ -70,17 +70,31 @@
     e3: E_("e3", "멧돼지", 170, 18, 1, 12, 600, 70, 1), e4: E_("e4", "늑대", 120, 14, 0, 8, 600, 90, 1),
     e5: E_("e5", "오크 전사", 430, 26, 3, 12, 700, 35, 1), e6: E_("e6", "해골병", 210, 16, 2, 10, 700, 40, 1),
     e7: E_("e7", "주술사", 150, 20, 0, 14, 2900, 35, 1), e8: E_("e8", "트롤", 1150, 40, 4, 15, 800, 28, 2),
-    j1: E_("j1", "심판관", 3600, 50, 6, 12, 1000, 20, 99), b1: E_("b1", "마왕", 9500, 70, 8, 10, 1600, 18, 99)
+    j1: E_("j1", "심판관", 3600, 50, 6, 12, 1000, 20, 99), b1: E_("b1", "마왕", 9500, 70, 8, 10, 1600, 18, 99),
+    d1: E_("d1", "동굴 박쥐", 110, 18, 0, 8, 600, 100, 1), d2: E_("d2", "독 슬라임", 600, 16, 2, 14, 600, 30, 1),
+    d3: E_("d3", "해골 기사", 500, 32, 5, 10, 700, 40, 1), d4: E_("d4", "석상 골렘", 1600, 50, 6, 15, 800, 25, 2),
+    d5: E_("d5", "암흑 마법사", 180, 40, 0, 12, 3000, 35, 1), j2: E_("j2", "미노타우로스", 6500, 70, 8, 10, 1000, 22, 99),
+    b2: E_("b2", "던전 드래곤", 18000, 100, 10, 9, 1700, 18, 99)
   };
   const WAVES = [
     { t: "n", g: [["e1", 4]] }, { t: "n", g: [["e1", 5], ["e2", 2]] }, { t: "n", g: [["e3", 6], ["e1", 6]] },
     { t: "n", g: [["e4", 8], ["e2", 4]] }, { t: "j", g: [["e1", 8], ["e5", 2], ["j1", 1]] },
     { t: "n", g: [["e5", 4], ["e2", 6], ["e6", 4]] }, { t: "n", g: [["e6", 8], ["e7", 3], ["e4", 6]] },
     { t: "n", g: [["e5", 6], ["e7", 4], ["e3", 8]] }, { t: "n", g: [["e8", 3], ["e5", 6], ["e6", 8]] },
-    { t: "b", g: [["e5", 6], ["e8", 2], ["b1", 1]] }
+    { t: "b", g: [["e5", 6], ["e8", 2], ["b1", 1]] },
+    { t: "n", g: [["d1", 8], ["d2", 4], ["e5", 4]] },
+    { t: "n", g: [["d3", 5], ["d1", 8], ["e7", 4]] },
+    { t: "n", g: [["d2", 6], ["d5", 4], ["e8", 2]] },
+    { t: "n", g: [["d4", 3], ["d3", 6], ["d1", 6]] },
+    { t: "j", g: [["d2", 5], ["d5", 4], ["j2", 1]] },
+    { t: "n", g: [["d1", 12], ["d3", 7], ["d5", 5]] },
+    { t: "n", g: [["d4", 4], ["d2", 8], ["e7", 5]] },
+    { t: "n", g: [["d3", 9], ["d5", 7], ["e8", 3]] },
+    { t: "n", g: [["d4", 5], ["d1", 12], ["d2", 8]] },
+    { t: "b", g: [["d3", 8], ["d5", 6], ["d4", 3], ["b2", 1]] }
   ];
-  const CORE_WAVES = [1, 3, 5, 7]; // 이 웨이브(0부터) 준비 단계에서 코어 선택
-  const GEM_WAVES = [2, 4, 6, 8];
+  const CORE_WAVES = [1, 3, 5, 7, 9, 11, 13, 15, 17, 19]; // 이 웨이브(0부터) 준비 단계에서 코어 선택
+  const GEM_WAVES = [2, 4, 6, 8, 10, 12, 14, 16, 18];
   const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
 
   function mix(a) { a = Math.imul(a ^ (a >>> 16), 0x85ebca6b); a = Math.imul(a ^ (a >>> 13), 0xc2b2ae35); return (a ^ (a >>> 16)) >>> 0; }
@@ -140,6 +154,7 @@
     if (cs9.length && cs9.every(v => v === cs9[0]) && cs9.length >= 5) jack = cs9[0];
     return { lines, jack };
   }
+  const maxLvOf = u => u.evo && u.cls !== "pr" ? AWAKEN_MAX : MAXLV;
   function lvMul(lv) { return 100 + 30 * (lv - 1); }
   function newUnit(S, P, cls, p, idx, prism) {
     const base = prism ? PRISM : CLASSES[cls];
@@ -149,9 +164,9 @@
   function addUnit(S, p, cls, prism) {
     const P = S.P[p], cap = capOf(P);
     if (P.army.length >= cap) { // 가득 차면 같은 클래스(없으면 가장 낮은 레벨)에 자동 흡수
-      let t = P.army.filter(u => u.cls === cls && u.lv < MAXLV).sort((a, b) => b.lv - a.lv)[0] || P.army.filter(u => u.lv < MAXLV).sort((a, b) => a.lv - b.lv)[0];
-      if (t) { t.lv = Math.min(MAXLV, t.lv + 1); return { auto: t.id }; }
-      return { full: 1 };
+      let t = P.army.filter(u => u.cls === (prism ? "pr" : cls) && u.lv < maxLvOf(u)).sort((a, b) => b.lv - a.lv)[0] || P.army.filter(u => u.lv < maxLvOf(u)).sort((a, b) => a.lv - b.lv)[0];
+      if (t) { t.lv = Math.min(maxLvOf(t), t.lv + 1); return { auto: t.id }; }
+      P.gold += 50; return { full: 1, refund: 50 };
     }
     const idx = P.army.filter(u => u.cls === (prism ? "pr" : cls)).length;
     const u = newUnit(S, P, cls, p, idx, prism); P.army.push(u); return { id: u.id };
@@ -179,8 +194,8 @@
       case "absorb": {
         const A = P.army.find(u => u.id === a.a), B = P.army.find(u => u.id === a.b);
         if (!A || !B || A === B) return { err: "unit" };
-        if (B.lv >= MAXLV) return { err: "max" };
-        const gain = Math.min(A.lv, MAXLV - B.lv);
+        if (B.lv >= maxLvOf(B)) return { err: "max" };
+        const gain = Math.min(A.lv, maxLvOf(B) - B.lv);
         B.lv += gain;
         [traitOf(A)].concat(A.tr || []).forEach(x => { if (B.tr.length < B.lv - 1 && B.tr.indexOf(x) < 0 && x !== traitOf(B)) B.tr.push(x); });
         P.army.splice(P.army.indexOf(A), 1);
@@ -230,15 +245,15 @@
 
   // ───────── 전투 ─────────
   function waveFor(S) {
-    const wv = WAVES[Math.min(S.w, WAVES_N - 1)], cm = 100 + 120 * (S.np - 1), hm = 300 + 180 * (S.np - 1) + 12 * S.w, out = [];
+    const wv = WAVES[Math.min(S.w, WAVES_N - 1)], cm = 100 + 120 * (S.np - 1), hm = Math.round((300 + 180 * (S.np - 1) + 12 * S.w) * (S.w >= 10 ? 1.5 : 1)), out = [];
     wv.g.forEach(([id, n]) => {
-      const big = id === "j1" || id === "b1", cnt = big ? 1 : Math.max(1, Math.round(n * cm / 100));
-      for (let i = 0; i < cnt; i++) out.push({ id, hpm: big ? 100 + 70 * (S.np - 1) : hm });
+      const big = ENEMIES[id].leak === 99, cnt = big ? 1 : Math.max(1, Math.round(n * cm / 100));
+      for (let i = 0; i < cnt; i++) out.push({ id, hpm: big ? Math.round((100 + 70 * (S.np - 1)) * (S.w >= 10 ? 1.5 : 1)) : hm });
     });
     // 섞기 (결정적): 약한 적 먼저, 보스는 마지막
     const r = rngOf(S.seed, 700 + S.w, 0, 0);
-    const norm = out.filter(e => e.id !== "j1" && e.id !== "b1"); for (let i = norm.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [norm[i], norm[j]] = [norm[j], norm[i]]; }
-    return norm.concat(out.filter(e => e.id === "j1" || e.id === "b1"));
+    const norm = out.filter(e => ENEMIES[e.id].leak !== 99); for (let i = norm.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [norm[i], norm[j]] = [norm[j], norm[i]]; }
+    return norm.concat(out.filter(e => ENEMIES[e.id].leak === 99));
   }
   function buildUnits(S) {
     const us = [];
@@ -359,7 +374,8 @@
     }
     // 흡수: 같은 클래스 우선으로 약한 유닛을 강한 유닛에게
     for (let k = 0; k < 20; k++) {
-      const army = P.army.slice().sort((a, b) => b.lv - a.lv), top = army.find(u => u.lv < MAXLV && u.cls !== "pr");
+      P.army.forEach(u => { if (u.lv >= MAXLV && !u.evo && u.cls !== "pr") doit({ t: "evo", id: u.id, v: (u.id % 2) ? "a" : "b" }); });
+      const army = P.army.slice().sort((a, b) => b.lv - a.lv), top = army.find(u => u.lv < maxLvOf(u) && u.cls !== "pr");
       const over = P.army.length > 5; if (!top || !over) break;
       const src = P.army.filter(u => u !== top && u.cls === top.cls).sort((a, b) => a.lv - b.lv)[0] || P.army.filter(u => u !== top && u.cls !== "pr").sort((a, b) => a.lv - b.lv)[0];
       if (!src) break; doit({ t: "absorb", a: src.id, b: top.id });
@@ -369,5 +385,5 @@
     return acts;
   }
 
-  return { WAVES_N, LANE, CLS, CLASSES, EVO, PRISM, TRAITS, CORES, CORE_IDS, ITEMS, ENEMIES, WAVES, LINES, WILD, MAXLV, setup, clone, act, resolve, fight, waveFor, evalGrid, botPlan, spinCost, freeSpins, nudgeMax, capOf, lvMul, hasCore, buildUnits, addUnit, activeCls };
+  return { WAVES_N, LANE, CLS, CLASSES, EVO, PRISM, TRAITS, CORES, CORE_IDS, ITEMS, ENEMIES, WAVES, LINES, WILD, MAXLV, AWAKEN_MAX, maxLvOf, setup, clone, act, resolve, fight, waveFor, evalGrid, botPlan, spinCost, freeSpins, nudgeMax, capOf, lvMul, hasCore, buildUnits, addUnit, activeCls };
 });

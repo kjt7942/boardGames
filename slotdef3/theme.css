@@ -84,7 +84,7 @@ button.s2-card:disabled{opacity:.5;filter:grayscale(.6)}
 .s2-xp{height:12px;background:#0009;border-radius:6px;overflow:hidden;border:1px solid #c9993a88;margin:4px 0}
 .s2-xp b{display:block;height:100%;background:linear-gradient(90deg,#4cc26a,#9be86a)}
 .s2-stats{display:flex;gap:10px;flex-wrap:wrap;font-size:13px;font-weight:700;margin:6px 0}
-.s2-trs{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:6px 0}
+.s2-trs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:6px 0}
 .s2-tr{aspect-ratio:1;background:url("img/ui/trait_slot.webp") center/100% 100% no-repeat,#241225;border:1px solid #c9993a77;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11px;text-align:center;line-height:1.1;padding:2px;overflow:hidden}
 .s2-tr.lock{background-image:url("img/ui/trait_locked.webp");opacity:.55}
 .s2-tr img{width:80%;height:80%;image-rendering:pixelated}
@@ -395,3 +395,15 @@ body.s2 .fxBanner b{-webkit-text-stroke:0;letter-spacing:0;font-family:"Noto San
 .s2-stage .s2-sheet .s2-row2{display:flex;justify-content:flex-end;gap:2cqw}
 .s2-stage .s2-sheet .s2-row2 .s2-btn{min-width:22cqw}
 .s2-stage .s2-sheet .s2-row2>span{display:none}
+
+/* Inventory tray: exactly 5 slots aligned to the tray art, overflow goes to a "+N" list */
+.s2-stage .s2-inv{grid-auto-columns:18.3%;overflow:hidden}
+.s2-stage .s2-slot{min-width:0;overflow:hidden}
+.s2-stage button.s2-slot.more,.s2-stage button.s2-slot.more:hover{border:0;box-shadow:none;background:none;color:#ffe9a0;font-weight:900;font-size:5cqw;text-shadow:0 2px 0 #000,0 0 6px #000;cursor:pointer;min-height:0;padding:0}
+.s2-stage .s3-invlist{display:grid;gap:1.6cqw;max-height:60cqw;overflow:auto}
+.s2-stage .s3-invrow{display:flex;align-items:center;gap:2.4cqw;background:#0004;border:1px solid #c9993a66;border-radius:2cqw;padding:1.4cqw 2cqw}
+.s2-stage .s3-invrow img{width:10cqw;height:10cqw;image-rendering:pixelated;flex:none}
+.s2-stage .s3-invrow b{display:block;font-size:3.4cqw}.s2-stage .s3-invrow span{display:block;font-size:2.8cqw;opacity:.85}
+
+.s2-stage.dungeon{background-image:url("img/ui3/stage_bg_dungeon.webp"),url("img/ui3/stage_bg.webp")}
+.s2-stage.dungeon .s2-field.battle{background-image:url("img/bg_field_dungeon.webp"),url("img/bg_field_phone.webp")}
