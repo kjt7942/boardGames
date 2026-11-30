@@ -1,7 +1,7 @@
-/* 슬롯 디펜스 2 규칙 엔진 (순수 함수 · 시드 고정 · 정수 계산 → 모든 기기에서 같은 결과)
+/* 슬롯 디펜스 3 규칙 엔진 (순수 함수 · 시드 고정 · 정수 계산 → 모든 기기에서 같은 결과)
  *  S = setup(np, seed)
  *  웨이브마다: 각자 준비 단계 행동 목록 → resolve(S, actsByPlayer, {frames}) 로 한꺼번에 처리(행동 적용 → 자동 전투 → 보상 → 다음 웨이브 준비)
- *  행동: {t:"spin"} {t:"nudge",col,dir} {t:"absorb",a,b} {t:"evo",id,v} {t:"move",id,x,y} {t:"buy",i} {t:"core",i} {t:"rerollCore"}
+ *  행동: {t:"spin"} {t:"nudge",col,dir} {t:"absorb",a,b} {t:"evo",id,v} {t:"move",id,x,y} {t:"buy",i} {t:"shopRe"} {t:"train",cls} {t:"core",i} {t:"rerollCore"}
  *  슬롯: 3x3 · 같은 심볼 3개가 가로3/세로3/대각2 줄을 이루면 그 클래스 유닛 1기 소환 · 9칸 전부 같으면 잭팟(프리즘 기사)
  */
 (function (root, factory) {
@@ -10,6 +10,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   const WAVES_N = 20, LANE = 10000, TICK_MAX = 900, MAXLV = 5, AWAKEN_MAX = 8, WILD = 6, GAP = 5;
+  const ITEM_CAP = 3, TRAIN_MAX = 10;
   const CLS = ["sw", "bw", "sh", "st", "sp", "hs"];
   const CLASSES = {
     sw: { name: "전사", hp: 230, atk: 20, def: 2, spd: 8, rng: 700, x: 3300, trait: "crit", role: "melee" },
@@ -90,19 +91,26 @@
     { t: "n", g: [["d1", 12], ["d3", 7], ["d5", 5]] },
     { t: "n", g: [["d4", 4], ["d2", 8], ["e7", 5]] },
     { t: "n", g: [["d3", 9], ["d5", 7], ["e8", 3]] },
-    { t: "n", g: [["d4", 5], ["d1", 12], ["d2", 8]] },
+    { t: "n", g: [["d4", 5], ["d1", 13], ["d2", 8]] },
     { t: "b", g: [["d3", 8], ["d5", 6], ["d4", 3], ["b2", 1]] }
   ];
-  const CORE_WAVES = [1, 3, 5, 7, 9, 11, 13, 15, 17, 19]; // 이 웨이브(0부터) 준비 단계에서 코어 선택
-  const GEM_WAVES = [2, 4, 6, 8, 10, 12, 14, 16, 18];
+  const DUNGEON_PATTERNS = WAVES.slice(10, 19).map(w => w.g.filter(([id]) => ENEMIES[id].leak !== 99));
+  const ENDLESS_BOSSES = ["j1", "b1", "j2", "b2"];
+  function waveSpec(w) {
+    if (w < WAVES_N) return WAVES[w];
+    const offset = w - WAVES_N, g = DUNGEON_PATTERNS[offset % DUNGEON_PATTERNS.length];
+    if (w % 5 !== 4) return { t: "n", g };
+    const boss = ENDLESS_BOSSES[Math.floor(offset / 5) % ENDLESS_BOSSES.length];
+    return { t: boss.startsWith("j") ? "j" : "b", g: [...g, [boss, 1]] };
+  }
   const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
 
   function mix(a) { a = Math.imul(a ^ (a >>> 16), 0x85ebca6b); a = Math.imul(a ^ (a >>> 13), 0xc2b2ae35); return (a ^ (a >>> 16)) >>> 0; }
   function rngOf(seed, a, b, c) { let s = mix((seed ^ Math.imul(a + 1, 0x9e3779b1)) >>> 0); s = mix((s ^ Math.imul(b + 7, 0x85ebca6b)) >>> 0); s = mix((s ^ Math.imul(c + 13, 0xc2b2ae35)) >>> 0); return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
-  function newPlayer() { return { gold: 360, gem: 1, grid: [0, 1, 2, 3, 0, 1, 2, 3, 0], army: [], cores: [], items: [], nudge: 0, spins: 0, last: -1, offer: null, rer: 0, shop: [], bought: [], log: [] }; }
+  function newPlayer() { return { gold: 360, gem: 1, grid: [0, 1, 2, 3, 0, 1, 2, 3, 0], army: [], cores: [], items: [], nudge: 0, spins: 0, last: -1, offer: null, rer: 0, train: Object.fromEntries(CLS.map(c => [c, 0])), srer: 0, shop: [], bought: [], log: [] }; }
   function setup(np, seed) {
-    const S = { np, seed, w: 0, lives: 4 + np, maxLives: 4 + np, over: 0, uid: 1, P: [], hist: [] };
+    const S = { np, seed, w: 0, lives: 4 + np, maxLives: 4 + np, over: 0, cleared: 0, uid: 1, P: [], hist: [] };
     for (let p = 0; p < np; p++) S.P.push(newPlayer());
     for (let p = 0; p < np; p++) { S.P[p].grid = rollGrid(S, p, 0, 0); addUnit(S, p, "sw"); addUnit(S, p, "bw"); }
     startWave(S);
@@ -110,7 +118,12 @@
   }
   function clone(S) { return JSON.parse(JSON.stringify(S)); }
   const hasCore = (P, id) => P.cores.indexOf(id) >= 0;
-  const itemSum = (P, k) => P.items.reduce((a, i) => a + (ITEMS[i][k] || 0), 0);
+  const consumable = it => !!(it.gold || it.gem);
+  const itemCount = (P, id) => P.items.filter(i => i === id).length;
+  const itemMaxed = (P, id) => !consumable(ITEMS[id]) && itemCount(P, id) >= ITEM_CAP;
+  const itemSum = (P, k) => ITEM_IDS.reduce((sum, id) => sum + (ITEMS[id][k] || 0) * Math.min(ITEM_CAP, itemCount(P, id)), 0);
+  const trainCost = (P, cls) => 100 + 80 * P.train[cls];
+  const shopReCost = P => 50 + 30 * P.srer;
   const capOf = P => 8 + (hasCore(P, "compass") ? 1 : 0);
   const spinCost = (S, P) => Math.max(10, 30 + 8 * P.spins - itemSum(P, "cheap"));
   const freeSpins = P => (hasCore(P, "dice") ? 1 : 0) + itemSum(P, "free");
@@ -122,11 +135,15 @@
     S.P.forEach((P, p) => {
       P.nudge = 0; P.spins = 0;
       if (hasCore(P, "skull_coin")) P.gold += 45;
-      const r = rngOf(S.seed, 300 + w, p, 0), pool = ITEM_IDS.slice(), shop = [];
-      for (let k = 0; k < 5; k++) shop.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
-      P.shop = shop; P.bought = [];
-      P.rer = 0; P.offer = CORE_WAVES.indexOf(w) >= 0 ? coreOffer(S, p, 0) : null;
+      P.srer = 0; rollShop(S, p);
+      P.rer = 0; P.offer = w % 2 === 1 && P.cores.length < CORE_IDS.length ? coreOffer(S, p, 0) : null;
     });
+  }
+  function rollShop(S, p) {
+    const P = S.P[p], r = rngOf(S.seed, 300 + S.w, p, P.srer);
+    const pool = ITEM_IDS.filter(id => !itemMaxed(P, id));
+    P.shop = []; P.bought = [];
+    while (P.shop.length < 5 && pool.length) P.shop.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
   }
   function coreOffer(S, p, n) {
     const P = S.P[p], r = rngOf(S.seed, 500 + S.w, p, n), pool = CORE_IDS.filter(c => !hasCore(P, c)), o = [];
@@ -211,11 +228,29 @@
         u.x = Math.max(300, Math.min(5500, a.x | 0)); u.y = Math.max(0, Math.min(2, a.y | 0)); return { ok: 1 };
       }
       case "buy": {
-        const id = P.shop[a.i | 0]; if (!id || P.bought.indexOf(a.i | 0) >= 0) return { err: "item" };
+        const id = P.shop[a.i | 0]; if (!id) return { err: "item" };
+        if (itemMaxed(P, id)) return { err: "maxitem" };
+        if (P.bought.indexOf(a.i | 0) >= 0) return { err: "item" };
         const it = ITEMS[id];
         if (P.gold < it.g || P.gem < it.m) return { err: "cost" };
         P.gold -= it.g; P.gem -= it.m; P.bought.push(a.i | 0);
-        P.gold += it.gold || 0; P.gem += it.gem || 0; P.items.push(id); return { ok: 1, id };
+        P.gold += it.gold || 0; P.gem += it.gem || 0;
+        if (!consumable(it)) P.items.push(id);
+        return { ok: 1, id };
+      }
+      case "train": {
+        if (!CLS.includes(a.cls)) return { err: "cls" };
+        if (P.train[a.cls] >= TRAIN_MAX) return { err: "max" };
+        const cost = trainCost(P, a.cls);
+        if (P.gold < cost) return { err: "gold" };
+        P.gold -= cost; P.train[a.cls]++;
+        return { ok: 1 };
+      }
+      case "shopRe": {
+        const cost = shopReCost(P);
+        if (P.gold < cost) return { err: "gold" };
+        P.gold -= cost; P.srer++; rollShop(S, p);
+        return { ok: 1 };
       }
       case "core": {
         if (!P.offer) return { err: "core" };
@@ -245,10 +280,16 @@
 
   // ───────── 전투 ─────────
   function waveFor(S) {
-    const wv = WAVES[Math.min(S.w, WAVES_N - 1)], cm = 100 + 120 * (S.np - 1), hm = Math.round((300 + 180 * (S.np - 1) + 12 * S.w) * (S.w >= 10 ? 1.5 : 1)), out = [];
+    const wv = waveSpec(S.w), k = Math.max(0, S.w - WAVES_N + 1);
+    const cm = (100 + 120 * (S.np - 1)) * (1 + 0.08 * k);
+    const dungeon = S.w >= 10 ? 1.55 : 1;
+    const coop = k ? 1 + 0.06 * (S.np - 1) : 1;
+    const hm = Math.round((300 + 180 * (S.np - 1) + 12 * S.w) * dungeon * (1 + 0.16 * k) * coop);
+    const bossHm = Math.round((100 + 70 * (S.np - 1)) * (S.w >= 10 ? 1.5 : 1) * (1 + 0.28 * k) * coop);
+    const out = [];
     wv.g.forEach(([id, n]) => {
       const big = ENEMIES[id].leak === 99, cnt = big ? 1 : Math.max(1, Math.round(n * cm / 100));
-      for (let i = 0; i < cnt; i++) out.push({ id, hpm: big ? Math.round((100 + 70 * (S.np - 1)) * (S.w >= 10 ? 1.5 : 1)) : hm });
+      for (let i = 0; i < cnt; i++) out.push({ id, hpm: big ? bossHm : hm });
     });
     // 섞기 (결정적): 약한 적 먼저, 보스는 마지막
     const r = rngOf(S.seed, 700 + S.w, 0, 0);
@@ -263,10 +304,11 @@
         const base = u.cls === "pr" ? PRISM : CLASSES[u.cls], ev = u.evo ? EVO[u.cls][u.evo] : null, m = lvMul(u.lv);
         const tr = [traitOf(u)].concat(u.tr || [], ev ? ev.tr : []);
         let spd = base.spd * (ev ? ev.spd : 100) / 100; spd = spd * (100 - bs) / 100; if (tr.indexOf("swift") >= 0) spd = spd * 85 / 100;
-        const hp = Math.round(base.hp * m / 100 * (ev ? ev.hp : 100) / 100 * bh / 100 * (u.hpx || 100) / 100);
+        const tm = 100 + (u.cls === "pr" ? 0 : P.train[u.cls] * 4);
+        const hp = Math.round(base.hp * m / 100 * (ev ? ev.hp : 100) / 100 * bh / 100 * (u.hpx || 100) / 100 * tm / 100);
         us.push({
           id: u.id, p, cls: u.cls, evo: u.evo, lv: u.lv, x: Math.max(300, u.x), y: u.y, hp, mhp: hp,
-          atk: Math.round(base.atk * m / 100 * (ev ? ev.atk : 100) / 100 * ba / 100), def: base.def + bd + (tr.indexOf("guard") >= 0 ? 2 * tr.filter(t => t === "guard").length : 0),
+          atk: Math.round(base.atk * m / 100 * (ev ? ev.atk : 100) / 100 * ba / 100 * tm / 100), def: base.def + bd + (tr.indexOf("guard") >= 0 ? 2 * tr.filter(t => t === "guard").length : 0),
           spd: Math.max(2, Math.round(spd)), rng: base.rng + (ev && ev.rng ? Math.round(base.rng * ev.rng / 100) - base.rng : 0), cd: 3 + (u.id % 3), tr,
           heal: tr.indexOf("heal") >= 0, aura: tr.indexOf("aura") >= 0, thorns: tr.indexOf("thorns") >= 0, hits: 0, alive: 1
         });
@@ -278,7 +320,8 @@
     const units = buildUnits(S), wave = waveFor(S), E = [], frames = [], init = units.map(u => ({ id: u.id, p: u.p, cls: u.cls, evo: u.evo, lv: u.lv, x: u.x, y: u.y, mhp: u.mhp }));
     let spawn = 0, leaks = 0, instant = 0, kills = 0, t = 0, ev = [];
     const dmgOf = (atk, def) => Math.max(1, atk - def);
-    for (t = 1; t <= TICK_MAX; t++) {
+    const tickLimit = S.w < WAVES_N ? TICK_MAX : Math.max(TICK_MAX, (wave.length - 1) * GAP + 600);
+    for (t = 1; t <= tickLimit; t++) {
       if (spawn < wave.length && (t - 1) % GAP === 0) {
         const w = wave[spawn], d = ENEMIES[w.id], n = spawn++;
         const hp = Math.round(d.hp * w.hpm / 100);
@@ -333,6 +376,7 @@
         frames.push({ t, e: E.filter(e => e.alive || ev.some(v => (v[0] === 3 || v[0] === 5) && v[1] === e.i)).map(e => [e.i, e.id, e.x, Math.max(0, e.hp), e.mhp]), u: units.map(u => [u.id, Math.max(0, u.hp), u.alive ? 1 : 0, u.x]), ev });
         ev = [];
       }
+      if (!withFrames) ev.length = 0;
       if (spawn >= wave.length && !E.some(e => e.alive)) break;
       if (instant) break;
     }
@@ -344,15 +388,15 @@
   function resolve(S, acts, opts) {
     acts = acts || [];
     S.P.forEach((P, p) => { (acts[p] || []).forEach(a => act(S, p, a)); });
-    const res = fight(S, opts && opts.frames), wv = WAVES[Math.min(S.w, WAVES_N - 1)];
+    const res = fight(S, opts && opts.frames), wv = waveSpec(S.w);
     S.lives -= res.leaks;
     res.type = wv.t; res.wave = S.w;
     if (res.instant || S.lives <= 0) { S.over = -1; S.lives = Math.max(0, S.lives); }
-    else if (S.w >= WAVES_N - 1) S.over = 1;
+    else if (S.w === WAVES_N - 1) S.cleared = 1;
     if (!S.over) {
       S.P.forEach(P => {
         let g = 110 + 30 * S.w; g += Math.floor(g * itemSum(P, "bonus") / 100); P.gold += g;
-        if (GEM_WAVES.indexOf(S.w) >= 0) P.gem++; if (hasCore(P, "gemstone")) P.gem++;
+        if (S.w > 0 && S.w % 2 === 0) P.gem++; if (hasCore(P, "gemstone")) P.gem++;
         P.rewardGold = g;
       });
       S.w++; startWave(S);
@@ -366,11 +410,27 @@
     const T = clone(S), acts = [], P = T.P[p];
     const doit = a => { const r = act(T, p, a); if (!r.err) acts.push(a); return r; };
     if (P.offer) doit({ t: "core", i: 0 });
+    const buyGear = () => {
+      for (let i = 0; i < P.shop.length; i++) {
+        const it = ITEMS[P.shop[i]];
+        if (P.gold - it.g >= 70 && (it.atk || it.hp || it.def || it.spd || (S.w >= 10 && (it.free || it.bonus)))) doit({ t: "buy", i });
+      }
+    };
+    if (S.w >= 10) buyGear();
     for (let it = 0; it < 12; it++) {
       const reserve = S.w >= 6 ? 120 : 60;
       if (P.gold - spinCost(T, P) < reserve && P.spins >= freeSpins(P)) break;
       doit({ t: "spin" });
-      if (P.nudge < nudgeMax(P)) { for (let c = 0; c < 3; c++) { const g0 = P.grid.slice(), ln0 = evalGrid(P.grid).lines.length; if (ln0) break; const b = clone(T); act(b, p, { t: "nudge", col: c, dir: 1 }); if (evalGrid(b.P[p].grid).lines.length) { doit({ t: "nudge", col: c, dir: 1 }); break; } } }
+      if (P.nudge < nudgeMax(P) && !evalGrid(P.grid).lines.length) {
+        const dirs = S.w >= 10 ? [1, -1] : [1];
+        const nudges = dirs.flatMap(dir => [0, 1, 2].map(col => ({ t: "nudge", col, dir })));
+        const nudge = nudges.find(a => {
+          const trial = clone(T);
+          act(trial, p, a);
+          return evalGrid(trial.P[p].grid).lines.length > 0;
+        });
+        if (nudge) doit(nudge);
+      }
     }
     // 흡수: 같은 클래스 우선으로 약한 유닛을 강한 유닛에게
     for (let k = 0; k < 20; k++) {
@@ -381,9 +441,15 @@
       if (!src) break; doit({ t: "absorb", a: src.id, b: top.id });
     }
     P.army.forEach(u => { if (u.lv >= MAXLV && !u.evo && u.cls !== "pr") doit({ t: "evo", id: u.id, v: (u.id % 2) ? "a" : "b" }); });
-    for (let i = 0; i < P.shop.length; i++) { const it = ITEMS[P.shop[i]]; if (P.bought.indexOf(i) < 0 && P.gold - it.g >= 70 && P.gem >= it.m && (it.atk || it.hp || it.def || it.spd)) doit({ t: "buy", i }); }
+    if (S.w < 10) buyGear();
+    if (S.w >= 10) {
+      const counts = CLS.map(cls => ({ cls, n: P.army.filter(u => u.cls === cls).length }));
+      counts.sort((a, b) => b.n - a.n);
+      const target = counts.find(({ cls, n }) => n && P.train[cls] < TRAIN_MAX && P.gold - trainCost(P, cls) >= 120);
+      if (target) doit({ t: "train", cls: target.cls });
+    }
     return acts;
   }
 
-  return { WAVES_N, LANE, CLS, CLASSES, EVO, PRISM, TRAITS, CORES, CORE_IDS, ITEMS, ENEMIES, WAVES, LINES, WILD, MAXLV, AWAKEN_MAX, maxLvOf, setup, clone, act, resolve, fight, waveFor, evalGrid, botPlan, spinCost, freeSpins, nudgeMax, capOf, lvMul, hasCore, buildUnits, addUnit, activeCls };
+  return { WAVES_N, LANE, CLS, CLASSES, EVO, PRISM, TRAITS, CORES, CORE_IDS, ITEMS, ENEMIES, WAVES, LINES, WILD, MAXLV, AWAKEN_MAX, TRAIN_MAX, maxLvOf, setup, clone, act, resolve, fight, waveSpec, waveFor, evalGrid, botPlan, spinCost, freeSpins, nudgeMax, capOf, lvMul, hasCore, itemCount, itemMaxed, trainCost, shopReCost, buildUnits, addUnit, activeCls };
 });

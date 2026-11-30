@@ -404,6 +404,13 @@ body.s2 .fxBanner b{-webkit-text-stroke:0;letter-spacing:0;font-family:"Noto San
 .s2-stage .s3-invrow{display:flex;align-items:center;gap:2.4cqw;background:#0004;border:1px solid #c9993a66;border-radius:2cqw;padding:1.4cqw 2cqw}
 .s2-stage .s3-invrow img{width:10cqw;height:10cqw;image-rendering:pixelated;flex:none}
 .s2-stage .s3-invrow b{display:block;font-size:3.4cqw}.s2-stage .s3-invrow span{display:block;font-size:2.8cqw;opacity:.85}
+.s2-stage button.s3-inv-open,.s2-stage button.s3-inv-open:hover{background:none;border:0;box-shadow:none;min-height:0;padding:0;cursor:pointer}
+.s2-stage .s3-shop-tabs{display:grid;grid-template-columns:1fr 1fr;gap:2cqw;margin-bottom:2cqw}
+.s2-stage .s3-shop-tabs .s2-btn.sm{min-height:10cqw}
+.s2-stage .s3-shop-tabs [aria-pressed="true"]{outline:1px solid #ffd676;outline-offset:-2px;color:#ffe7a8}
+.s2-stage .s3-train-info{margin:0 0 2cqw;color:#eedcbc}
+.s2-stage .s3-result .s2-row2{flex-wrap:wrap}
+.s3-best{margin:0.75rem 0 0.25rem;text-align:center;font-weight:700}
 
 .s2-stage.dungeon{background-image:url("img/ui3/stage_bg_dungeon.webp"),url("img/ui3/stage_bg.webp")}
 .s2-stage.dungeon .s2-field.battle{background-image:url("img/bg_field_dungeon.webp"),url("img/bg_field_phone.webp")}
