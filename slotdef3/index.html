@@ -250,8 +250,9 @@ function playNext(){
   phase="battle";modal="";clearInterval(tickT);clearTimeout(hostT);botT.forEach(clearTimeout);music("battle_loop");
   const S0=E.clone(q.pre),res=E.resolve(S0,q.acts,{frames:true}),fr=res.frames;
   lastRes=res;
+  const SA=E.clone(q.pre);SA.P.forEach((P,p)=>(q.acts[p]||[]).forEach(a=>E.act(SA,p,a)));
   const wvt=res.type,ban=wvt==="j"?"⚖️ 심판 웨이브!":wvt==="b"?"😈 마왕 출현!":"⚔️ 웨이브 "+(q.w+1);
-  app.innerHTML=`<div class="s2-wrap battle-layout">${hud(q.pre,q.pre.P[me],true)}<div class="col1"><div class="s2-field battle" id="s2Field"><div class="s2-prog"><b id="s2Prog"></b></div><div class="s3-flag"></div><div class="s3-portal"></div><div class="s2-ban">${ban}</div></div>
+  app.innerHTML=`<div class="s2-wrap battle-layout">${hud(SA,SA.P[me],true)}<div class="col1"><div class="s2-field battle" id="s2Field"><div class="s2-prog"><b id="s2Prog"></b></div><div class="s3-flag"></div><div class="s3-portal"></div><div class="s2-ban">${ban}</div></div>
    <div class="s2-row2" style="grid-template-columns:1fr 1fr 1fr"><button class="s2-btn dark sm" id="s2Spd">⏩ x${speed}</button><button class="s2-btn dark sm" id="s2Skip">⏭ 건너뛰기</button><span class="s2-last" style="align-self:center">생명 ${q.pre.lives}</span></div></div></div>`;
   const field=app.querySelector("#s2Field"),ue={},ee={},U={};
   res.units.forEach(u=>{U[u.id]=u;const d=document.createElement("div");d.className="s2-u "+(u.p===me?"mine":"mate");d.style.left=(u.x/100)+"%";d.style.top=`calc(var(--gy) + ${u.y*10}% + ${(u.p*2)}%)`;d.style.zIndex=68+u.y*10+u.p*2;d._x=u.x;d.innerHTML=`<div class="bd" data-k="${unitKey(u)}" style="--dl:${(u.id%7)*-.13}s">${unitImg(u)}<div class="sp"></div></div><i class="hp"><b></b></i>`;field.appendChild(d);ue[u.id]=d});useSheets(field);
@@ -264,10 +265,9 @@ function playNext(){
     const fm=fr[f++];
     fm.u.forEach(([id,hp,al,x])=>{const d=ue[id];if(!d)return;d.classList.toggle("dead",!al);if(x!=null){d.classList.toggle("walk",al&&Math.abs(x-d._x)>5);d._x=x;d.style.left=(x/100)+"%"}const b=d.querySelector(".hp b");if(b)b.style.width=Math.round(hp*100/U[id].mhp)+"%"});
     const seen={};
-    fm.e.forEach(([i,id,x,hp,mhp])=>{seen[i]=1;let d=ee[i];if(!d){d=document.createElement("div");d.className="s2-e spawn"+(id==="b1"||id==="j1"?" boss big":id==="e8"?" big":"");d.style.top=`calc(var(--gy) + ${(i%3)*10}% + 1%)`;d.style.zIndex=69+(i%3)*10;d._x=x;d._lane=i%3;d.style.setProperty("--dl",(i%5)*-.17+"s");d.innerHTML=`<div class="bd" data-k="${id}">${enemyImg(id)}<div class="sp"></div></div><i class="hp"><b></b></i>`;field.appendChild(d);ee[i]=d;useSheets(d)}
+    fm.e.forEach(([i,id,x,hp,mhp])=>{seen[i]=1;let d=ee[i];if(!d){d=document.createElement("div");d.className="s2-e spawn"+(id==="b1"||id==="j1"?" boss big":id==="e8"?" big":"");d.style.top=`calc(var(--gy) + ${(i%3)*10}% + 1%)`;d.style.zIndex=69+(i%3)*10;d._x=x;d.style.setProperty("--dl",(i%5)*-.17+"s");d.innerHTML=`<div class="bd" data-k="${id}">${enemyImg(id)}<div class="sp"></div></div><i class="hp"><b></b></i>`;field.appendChild(d);ee[i]=d;useSheets(d)}
       if(!d._dy){d.classList.toggle("walk",Math.abs(x-d._x)>5);d._x=x;d.style.left=Math.min(98,x/100)+"%";d.querySelector(".hp b").style.width=Math.round(hp*100/mhp)+"%"}});
     Object.keys(ee).forEach(k=>{if(!seen[k]&&!ee[k]._dy){ee[k].remove();delete ee[k]}});
-    Object.keys(ue).forEach(id=>{const d=ue[id],u=U[id];if(d.classList.contains("dead"))return;let best=null,bd=1e9;for(const k in ee){const e=ee[k];if(!seen[k]||e._dy)continue;const dist=Math.abs(e._x-d._x);if(dist<bd){bd=dist;best=e}}const lane=best&&bd<2500?best._lane:u.y;if(d._lane!==lane){d._lane=lane;d.style.top=`calc(var(--gy) + ${lane*10}% + ${(u.p||0)*2+((u.id%3)-1)*1.2}%)`;d.style.zIndex=68+lane*10+(u.p||0)*2}});
     fm.ev.forEach(e=>doFx(field,U,ue,ee,e));
     if(bar)bar.style.width=Math.min(100,Math.round(f*100/total))+"%";
   };

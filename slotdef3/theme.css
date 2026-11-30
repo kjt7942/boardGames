@@ -387,5 +387,11 @@ body.s2 .s2-stage{position:fixed!important;top:44px;left:50%;transform:translate
 /* Korean banner: no text-stroke / negative tracking (breaks Hangul), keep words together */
 body.s2 .fxBanner{max-width:92vw}
 body.s2 .fxBanner b{-webkit-text-stroke:0;letter-spacing:0;font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;font-size:clamp(24px,7vw,44px);line-height:1.2;white-space:nowrap;word-break:keep-all;text-shadow:0 3px 0 #000,0 0 14px var(--c,#4d7cff),1px 1px 0 #000,-1px 1px 0 #000,1px -1px 0 #000,-1px -1px 0 #000}
-/* Allies walk down to the lane of the enemy they fight */
-.s2-field.battle .s2-u{transition:left .13s linear,top .45s ease-out,filter .1s}
+
+/* Result/alert modal: button on the right */
+.s2-stage .s3-result{display:flex;flex-direction:column}
+.s2-stage .s3-result .s2-btn{align-self:flex-end;min-width:22cqw}
+/* All modal action buttons sit on the right */
+.s2-stage .s2-sheet .s2-row2{display:flex;justify-content:flex-end;gap:2cqw}
+.s2-stage .s2-sheet .s2-row2 .s2-btn{min-width:22cqw}
+.s2-stage .s2-sheet .s2-row2>span{display:none}
