@@ -24,6 +24,7 @@ const PKUI=PK.shell({title:"슬롯 디펜스 3",icon:"🎰",color:"#c9993a",tagl
   "<b>협동</b>: 모두의 병사가 한 전장에서 함께 싸워요. 인원이 많을수록 적도 많아져요. 병사가 쓰러져도 다음 웨이브에 다시 돌아와요."],
  onStart:sel=>{if(sel.mode==="solo")startSolo(1+sel.n);else openOnline()},
  onNew:()=>{const c=ctx;stop();if(c&&c.leave&&!c.isSolo)c.leave()}});
+const setVH=()=>{const h=(window.visualViewport&&visualViewport.height)||innerHeight;document.documentElement.style.setProperty("--vh",Math.round(h)+"px")};setVH();addEventListener("resize",setVH);addEventListener("orientationchange",setVH);if(window.visualViewport)visualViewport.addEventListener("resize",setVH);
 const app=document.createElement("div");app.id="app";app.className="s2-stage";PKUI.table.appendChild(app);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const FALL={spin_start:"whoosh",spin_stop:"pop",lock:"tap",merge:"magic",coin:"ok",relic:"ok",ready:"ok",wave_start:"start",boss_roar:"bad",melee_hit:"tap",arrow:"whoosh",fire_cast:"whoosh",fire_boom:"pop",heal:"ok",enemy_hit:"tap",enemy_die:"pop",enemy_die_big:"bad",unit_die:"no",base_hit:"bad",victory:"win",defeat:"lose"};
@@ -263,9 +264,10 @@ function playNext(){
     const fm=fr[f++];
     fm.u.forEach(([id,hp,al,x])=>{const d=ue[id];if(!d)return;d.classList.toggle("dead",!al);if(x!=null){d.classList.toggle("walk",al&&Math.abs(x-d._x)>5);d._x=x;d.style.left=(x/100)+"%"}const b=d.querySelector(".hp b");if(b)b.style.width=Math.round(hp*100/U[id].mhp)+"%"});
     const seen={};
-    fm.e.forEach(([i,id,x,hp,mhp])=>{seen[i]=1;let d=ee[i];if(!d){d=document.createElement("div");d.className="s2-e spawn"+(id==="b1"||id==="j1"?" boss big":id==="e8"?" big":"");d.style.top=`calc(var(--gy) + ${(i%3)*10}% + 1%)`;d.style.zIndex=69+(i%3)*10;d._x=x;d.style.setProperty("--dl",(i%5)*-.17+"s");d.innerHTML=`<div class="bd" data-k="${id}">${enemyImg(id)}<div class="sp"></div></div><i class="hp"><b></b></i>`;field.appendChild(d);ee[i]=d;useSheets(d)}
+    fm.e.forEach(([i,id,x,hp,mhp])=>{seen[i]=1;let d=ee[i];if(!d){d=document.createElement("div");d.className="s2-e spawn"+(id==="b1"||id==="j1"?" boss big":id==="e8"?" big":"");d.style.top=`calc(var(--gy) + ${(i%3)*10}% + 1%)`;d.style.zIndex=69+(i%3)*10;d._x=x;d._lane=i%3;d.style.setProperty("--dl",(i%5)*-.17+"s");d.innerHTML=`<div class="bd" data-k="${id}">${enemyImg(id)}<div class="sp"></div></div><i class="hp"><b></b></i>`;field.appendChild(d);ee[i]=d;useSheets(d)}
       if(!d._dy){d.classList.toggle("walk",Math.abs(x-d._x)>5);d._x=x;d.style.left=Math.min(98,x/100)+"%";d.querySelector(".hp b").style.width=Math.round(hp*100/mhp)+"%"}});
     Object.keys(ee).forEach(k=>{if(!seen[k]&&!ee[k]._dy){ee[k].remove();delete ee[k]}});
+    Object.keys(ue).forEach(id=>{const d=ue[id],u=U[id];if(d.classList.contains("dead"))return;let best=null,bd=1e9;for(const k in ee){const e=ee[k];if(!seen[k]||e._dy)continue;const dist=Math.abs(e._x-d._x);if(dist<bd){bd=dist;best=e}}const lane=best&&bd<2500?best._lane:u.y;if(d._lane!==lane){d._lane=lane;d.style.top=`calc(var(--gy) + ${lane*10}% + ${(u.p||0)*2+((u.id%3)-1)*1.2}%)`;d.style.zIndex=68+lane*10+(u.p||0)*2}});
     fm.ev.forEach(e=>doFx(field,U,ue,ee,e));
     if(bar)bar.style.width=Math.min(100,Math.round(f*100/total))+"%";
   };

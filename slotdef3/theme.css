@@ -365,7 +365,7 @@ body.s2.bg-game #bigmsg{display:none}
 body.s2 #stage{padding:0;overflow:visible}
 body.s2 #table{width:100%;overflow:visible}
 body.s2 #bigmsg{display:none!important}
-body.s2 .s2-stage{position:fixed!important;top:58px;left:50%;transform:translateX(-50%);width:min(100vw,calc((100dvh - 58px) * 0.46153846))!important;margin:0!important}
+body.s2 .s2-stage{position:fixed!important;top:44px;left:50%;transform:translateX(-50%);width:min(100vw,calc((var(--vh,100dvh) - 44px) * 0.46153846))!important;margin:0!important}
 .s2-stage .s3-badge{top:18.3761%;width:23.6111%;height:3.4188%;background:none}
 .s2-stage .s3-badge.nudge{left:13.8889%}.s2-stage .s3-badge.price{left:62.2222%;width:23.7037%}
 .s2-stage .s3-arrow,.s2-stage .s3-arrow:hover{top:47.4786%}
@@ -383,3 +383,9 @@ body.s2 .s2-stage{position:fixed!important;top:58px;left:50%;transform:translate
 .s2-stage .s2-card span{font-size:2.6cqw;line-height:1.3;margin:0;word-break:keep-all;overflow-wrap:anywhere}
 .s2-stage .s2-card img{width:10cqw;height:10cqw}
 .s2-stage .s2-cards.five{grid-template-columns:repeat(2,1fr)}
+
+/* Korean banner: no text-stroke / negative tracking (breaks Hangul), keep words together */
+body.s2 .fxBanner{max-width:92vw}
+body.s2 .fxBanner b{-webkit-text-stroke:0;letter-spacing:0;font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;font-size:clamp(24px,7vw,44px);line-height:1.2;white-space:nowrap;word-break:keep-all;text-shadow:0 3px 0 #000,0 0 14px var(--c,#4d7cff),1px 1px 0 #000,-1px 1px 0 #000,1px -1px 0 #000,-1px -1px 0 #000}
+/* Allies walk down to the lane of the enemy they fight */
+.s2-field.battle .s2-u{transition:left .13s linear,top .45s ease-out,filter .1s}
