@@ -414,3 +414,32 @@ body.s2 .fxBanner b{-webkit-text-stroke:0;letter-spacing:0;font-family:"Noto San
 
 .s2-stage.dungeon{background-image:url("img/ui3/stage_bg_dungeon.webp"),url("img/ui3/stage_bg.webp")}
 .s2-stage.dungeon .s2-field.battle{background-image:url("img/bg_field_dungeon.webp"),url("img/bg_field_phone.webp")}
+
+/* Full-height game canvas and compact floating options control. */
+body.s2 #stage{inset:0!important;padding:0!important;display:block!important}
+body.s2 .bg-menu-spacer{display:none!important}
+body.s2 .s2-stage{top:0!important;width:min(100vw,calc(var(--vh,100dvh) * .5625))!important;height:var(--vh,100dvh)!important;aspect-ratio:auto!important}
+body.s2 #bgMenuBtn{top:max(calc(var(--vh,100dvh) * .082),env(safe-area-inset-top))!important;right:max(env(safe-area-inset-right),calc((100vw - min(100vw, var(--vh,100dvh) * .5625)) / 2 + 4px))!important;width:28px;height:28px;opacity:.85}
+.s2-stage .s2-hud{top:max(.34%,env(safe-area-inset-top))}
+.s2-stage .s2-field.battle{background-image:var(--field-bg,url("img/bg_field_phone.webp"));animation:s3-field-in .6s ease both}
+.s3-stage-fade{position:absolute;inset:0;z-index:1;pointer-events:none;background:center/100% 100% no-repeat;opacity:1;transition:opacity .6s ease}
+.s3-stage-fade.out{opacity:0}
+@keyframes s3-field-in{from{opacity:.55}to{opacity:1}}
+.s2-stage .s2-field.prep .s2-u.mate{pointer-events:none;opacity:.42;filter:grayscale(.35)}
+.s2-stage .s2-field.prep .s2-u.mine{filter:drop-shadow(0 0 2px #fff)}
+.s2-stage .s2-field.prep .s2-u.mine::before{content:"";position:absolute;inset:-12%;z-index:1}
+.s2-stage .s2-field.prep .s2-u.mine.sel{filter:drop-shadow(0 0 4px #fff) drop-shadow(0 0 9px #ffd24d);animation:s3-selected .9s ease-in-out infinite alternate}
+@keyframes s3-selected{to{filter:drop-shadow(0 0 6px #fff) drop-shadow(0 0 13px #ffdc40)}}
+.s2-stage .s3-army{position:absolute;left:2%;top:85.2%;width:96%;height:4.2%;z-index:210;display:flex;align-items:center;gap:1cqw;overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x;background:#201327e8;border-radius:1.5cqw;padding:.4cqw;scrollbar-width:thin;font-size:2.7cqw}
+.s2-stage .s3-unit-chip,.s2-stage .s3-clear{flex:none;height:100%;min-height:0;padding:0 1cqw;border:1px solid #c9993a;border-radius:1cqw;background:#3c2844;color:#fff;font-size:2.5cqw;display:flex;align-items:center;gap:.3cqw}
+.s2-stage .s3-unit-chip img,.s2-stage .s3-unit-chip .emo{height:100%;width:auto;aspect-ratio:1;object-fit:contain;font-size:4cqw}
+.s2-stage .s3-unit-chip.selected{outline:2px solid #ffdf65;background:#76532a}
+@media(prefers-reduced-motion:reduce){.s2-stage .s3-stage-fade,.s2-stage .s2-field.battle,.s2-stage .s2-field.prep .s2-u.mine.sel{animation:none;transition:none}}
+
+/* Keep the deployment surface and the soldier list in separate bands. */
+.s2-stage .s2-field.prep{height:20.5%}
+.s2-stage .s3-prep-boss{flex-basis:100%;width:max-content;max-width:100%;padding:.4cqw 1.2cqw;border-radius:1cqw;background:#4c1732e8;color:#ffdf9a;font-size:3cqw;font-weight:900;text-shadow:0 1px 2px #000}
+@media (orientation:landscape){
+  body.s2 .s2-stage{width:min(100vw,calc(var(--vh,100dvh) * .625))!important}
+  body.s2 #bgMenuBtn{right:max(env(safe-area-inset-right),calc((100vw - min(100vw, var(--vh,100dvh) * .625)) / 2 + 4px))!important}
+}

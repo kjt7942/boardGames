@@ -1,0 +1,308 @@
+#!/usr/bin/env node
+"use strict";
+
+const assert = require("node:assert/strict");
+const { performance } = require("node:perf_hooks");
+const E = require("../engine.js");
+
+function weakPlan(S, p) {
+  const T = E.clone(S), actions = [];
+  for (let i = 0; i < 16; i++) {
+    const a = { t: "spin" };
+    if (E.act(T, p, a).err) break;
+    actions.push(a);
+  }
+  return actions;
+}
+
+const CORE_VALUE = {
+  clover: 10, lantern: 9, compass: 8, gemstone: 7, banner: 6, horseshoe: 5,
+  anvil: 4, dice: 3, skull_coin: 2, mirror: 1, crown: 0, hourglass: 0
+};
+const ITEM_VALUE = {
+  twin_swords_fire: 12, boots: 11, scroll: 10, charm_fire: 9, sun_amulet: 8,
+  potion_blue: 6, potion_red: 5, hood: 4, dice_pair: 3, tome: 2, key: 1
+};
+const EVO_CHOICE = { sw: "b", bw: "b", sh: "a", st: "a", sp: "b", hs: "a" };
+const CLASS_VALUE = { sw: 5, bw: 6, sh: 5, st: 9, sp: 7, hs: 6, pr: 6 };
+
+function strongPlan(S, p) {
+  const T = E.clone(S), P = T.P[p], actions = [];
+  function doit(action) {
+    const result = E.act(T, p, action);
+    if (!result.err) actions.push(action);
+    return result;
+  }
+  if (P.offer) {
+    const i = P.offer.reduce((best, id, i) => CORE_VALUE[id] > CORE_VALUE[P.offer[best]] ? i : best, 0);
+    doit({ t: "core", i });
+  }
+  function evolve() {
+    for (const u of P.army) {
+      if (u.lv === E.MAXLV && !u.evo && u.cls !== "pr") {
+        const healer = u.cls === "st" && P.army.some(v => v.cls === "st" && v.evo === "a") &&
+          !P.army.some(v => v.cls === "st" && v.evo === "b");
+        doit({ t: "evo", id: u.id, v: healer ? "b" : EVO_CHOICE[u.cls] });
+      }
+    }
+  }
+  function absorb() {
+    evolve();
+    while (P.army.length >= E.capOf(P) - 1) {
+      let pair, best = -Infinity;
+      for (const dst of P.army) {
+        if (dst.cls === "pr" || dst.lv >= E.maxLvOf(dst)) continue;
+        for (const src of P.army) {
+          if (src === dst || src.lv > 2 || src.cls === "pr") continue;
+          const trait = E.CLASSES[src.cls].trait;
+          const inherited = !dst.tr.includes(trait) && E.CLASSES[dst.cls].trait !== trait;
+          const merit = { splash: 4, crit: 2, swift: 2, guard: 1, thorns: 1, pierce: 0 }[trait];
+          const score = CLASS_VALUE[dst.cls] + dst.lv - CLASS_VALUE[src.cls] - 2 * (src.lv - 1) +
+            (inherited ? merit : 0) + (dst.lv + src.lv === E.MAXLV ? 2 : 0);
+          if (score > best) { best = score; pair = { t: "absorb", a: src.id, b: dst.id }; }
+        }
+      }
+      if (!pair || best < 1) break;
+      doit(pair);
+      evolve();
+    }
+  }
+  function buyGear(minValue, reserve) {
+    const ranked = P.shop.map((id, i) => ({ id, i, value: ITEM_VALUE[id] || 0 }))
+      .sort((a, b) => b.value - a.value);
+    for (const { id, i, value } of ranked) {
+      const it = E.ITEMS[id];
+      if (value >= minValue && P.gold >= it.g + reserve && P.gem >= it.m) doit({ t: "buy", i });
+    }
+  }
+
+  if (S.w >= 8) buyGear(7, P.army.length < E.capOf(P) ? 100 : 35);
+  for (let i = 0; i < 16; i++) {
+    const full = P.army.length >= E.capOf(P) && P.army.every(u => u.lv >= E.maxLvOf(u) && (u.evo || u.cls === "pr"));
+    const free = P.spins < E.freeSpins(P);
+    if (!free && (full || P.gold - E.spinCost(S, P) < (S.w < 8 ? 60 : 120))) break;
+    if (E.act(T, p, { t: "spin" }).err) break;
+    actions.push({ t: "spin" });
+    absorb();
+    if (P.nudge >= E.nudgeMax(P)) continue;
+    const before = E.evalGrid(P.grid).lines.length;
+    let best, score = before;
+    for (const dir of [1, -1]) {
+      for (const col of [0, 1, 2]) {
+        const g = P.grid.slice();
+        for (let row = 0; row < 3; row++) g[col + 3 * row] = P.grid[col + 3 * ((row - dir + 3) % 3)];
+        const ev = E.evalGrid(g), value = ev.lines.length + (ev.jack >= 0 ? 2 : 0);
+        if (value > score) { score = value; best = { t: "nudge", dir, col }; }
+      }
+    }
+    if (best) { doit(best); absorb(); }
+  }
+  absorb();
+  if (S.w >= 3) buyGear(S.w < 8 ? 8 : 3, S.w < 8 ? 0 : 40);
+  if (S.w >= 8) {
+    for (let i = 0; i < 12; i++) {
+      let best, value = 0;
+      for (const cls of E.CLS) {
+        const cost = E.trainCost(P, cls);
+        if (P.train[cls] >= E.TRAIN_MAX || P.gold < cost) continue;
+        const benefit = P.army.reduce((sum, u) => sum + (u.cls === cls ? E.lvMul(u.lv) * CLASS_VALUE[cls] : 0), 0);
+        if (benefit / cost > value) { value = benefit / cost; best = cls; }
+      }
+      if (!best) break;
+      doit({ t: "train", cls: best });
+    }
+  }
+  return actions;
+}
+
+const PLANS = { weak: weakPlan, basic: E.botPlan, strong: strongPlan };
+const parseList = (value, allowed) => {
+  const list = [...new Set(value.split(","))];
+  if (list.some(x => !allowed.includes(x))) throw new Error("잘못된 옵션 값 " + value);
+  return list;
+};
+
+function options(argv) {
+  const o = { seeds: 30, start: 1, np: [1, 2, 4], bots: Object.keys(PLANS), summary: false, verify: true };
+  for (let i = 0; i < argv.length; i++) {
+    switch (argv[i]) {
+      case "--seeds": o.seeds = Number(argv[++i]); break;
+      case "--start": o.start = Number(argv[++i]); break;
+      case "--np": o.np = parseList(argv[++i], ["1", "2", "3", "4"]).map(Number); break;
+      case "--bots": o.bots = parseList(argv[++i], Object.keys(PLANS)); break;
+      case "--summary": o.summary = true; break;
+      case "--no-verify": o.verify = false; break;
+      case "--help":
+        console.log("node slotdef3/tools/sim.js [--seeds 30] [--start 1] [--np 1,2,4] [--bots weak,basic,strong] [--summary] [--no-verify]");
+        return null;
+      default: throw new Error("알 수 없는 옵션 " + argv[i]);
+    }
+  }
+  if (!Number.isSafeInteger(o.seeds) || o.seeds < 1 || !Number.isSafeInteger(o.start) ||
+    o.start < 0 || o.start + o.seeds - 1 > 0xffffffff) throw new Error("시드 범위 오류");
+  return o;
+}
+
+function play(np, seed, plan, stats, captures) {
+  const S = E.setup(np, seed), log = [];
+  let reached = 0;
+  while (!S.over && !S.cleared) {
+    const w = S.w, actions = S.P.map((_, p) => plan(S, p));
+    if (captures) log.push(actions);
+    const lives = S.lives, start = performance.now();
+    const result = E.resolve(S, actions);
+    stats.times.push(performance.now() - start);
+    const row = stats.waves[w];
+    row.entered++;
+    row.survived += S.over ? 0 : 1;
+    row.loss += result.instant ? lives : lives - S.lives;
+    row.timedOut += Number(result.timedOut);
+    stats.maxEnemies = Math.max(stats.maxEnemies, result.total);
+    reached = w + 1;
+  }
+  stats.reached.push(reached);
+  stats.cleared += S.cleared;
+  if (captures) return { S, log };
+}
+
+function quantile(values, fraction) {
+  return values.slice().sort((a, b) => a - b)[Math.ceil(values.length * fraction) - 1];
+}
+
+function checkReplay({ S, log }) {
+  const states = Array.from({ length: 3 }, () => E.setup(S.np, S.seed));
+  let lastPrep;
+  for (const [i, actions] of log.entries()) {
+    const prep = E.clone(states[0]);
+    actions.forEach((as, p) => as.forEach(a => assert.ok(!E.act(prep, p, a).err, JSON.stringify({ w: i + 1, p, a }))));
+    if (i === log.length - 1) lastPrep = prep;
+    const first = E.resolve(states[0], actions, { frames: true });
+    const lastFrame = first.frames.at(-1);
+    if (lastFrame) {
+      for (const [type, id] of lastFrame.ev) {
+        if (type === 3 || type === 5) assert.ok(lastFrame.e.some(enemy => enemy[0] === id), JSON.stringify({ w: i + 1, type, id }));
+      }
+    }
+    assert.deepEqual(E.resolve(states[1], actions, { frames: true }), first);
+    assert.deepEqual(E.resolve(states[2], actions), { ...first, frames: [] });
+  }
+  for (const state of states) assert.deepEqual(state, S);
+  const stopped = E.clone(S);
+  assert.equal(E.resolve(stopped, []), null);
+  assert.deepEqual(E.act(stopped, 0, { t: "spin" }), { err: "over" });
+  assert.deepEqual(stopped, S);
+  assert.equal(S.w, S.cleared ? E.WAVES_N : log.length - 1);
+  return lastPrep;
+}
+
+function checkStages() {
+  assert.equal(E.WAVES.length, E.WAVES_N);
+  for (let w = 0; w < E.WAVES_N; w++) {
+    const stage = E.stageOf(w), spec = E.waveSpec(w), slot = w % 10;
+    assert.ok(stage.from <= w && stage.to >= w);
+    const suffix = slot === 4 ? "m" : slot === 9 ? "k" : "";
+    const bosses = spec.g.map(([id]) => E.ENEMIES[id]).filter(e => e.leak === 99);
+    assert.equal(bosses.length, Number(Boolean(suffix)));
+    if (suffix && stage.n >= 3) assert.equal(bosses[0].id, "x" + stage.n + suffix);
+    if (stage.n >= 3 && slot === 0) {
+      const expected = ["x" + stage.n + "a", "x" + stage.n + "b"];
+      assert.deepEqual(spec.g.map(([id]) => id), expected);
+    }
+    for (const np of [1, 2, 3, 4]) {
+      for (const seed of [0, 1, 0xffffffff]) {
+        const wave = E.waveFor({ w, np, seed });
+        assert.ok(wave.length > 0 && wave.length <= 54, JSON.stringify({ w: w + 1, np, seed }));
+        assert.ok(wave.every(enemy => E.ENEMIES[enemy.id]));
+      }
+    }
+  }
+  const abilities = new Set();
+  for (const enemy of Object.values(E.ENEMIES)) {
+    if (enemy.ability) {
+      assert.equal(typeof E.ENEMY_ABILITIES[enemy.ability], "string");
+      abilities.add(enemy.ability);
+    }
+  }
+  assert.deepEqual([...abilities].sort(), Object.keys(E.ENEMY_ABILITIES).sort());
+  assert.equal(E.waveSpec(-1), undefined);
+  assert.equal(E.waveSpec(E.WAVES_N), undefined);
+}
+
+function checkStagger() {
+  for (const np of [1, 2, 3, 4]) {
+    const S = E.setup(np, 1);
+    S.P.forEach((P, p) => {
+      E.addUnit(S, p, "sw");
+      const cooldowns = () => E.buildUnits(S).filter(u => u.p === p).map(u => u.cd);
+      const initial = cooldowns();
+      assert.deepEqual(initial.slice().sort(), [3, 4, 5]);
+      for (const u of P.army) u.id += 101;
+      assert.deepEqual(cooldowns(), initial);
+    });
+  }
+}
+
+function main() {
+  const opts = options(process.argv.slice(2));
+  if (!opts) return;
+  if (opts.verify) {
+    checkStages();
+    checkStagger();
+  }
+  const summaries = [], details = [], replay = new Map();
+  for (const [bot, plan] of Object.entries(PLANS)) {
+    if (!opts.bots.includes(bot)) continue;
+    for (const np of opts.np) {
+      const stats = { waves: Array.from({ length: E.WAVES_N }, () => ({ entered: 0, survived: 0, loss: 0, timedOut: 0 })),
+        times: [], reached: [], cleared: 0, maxEnemies: 0 };
+      let best;
+      for (let seed = opts.start; seed < opts.start + opts.seeds; seed++) {
+        const capture = play(np, seed, plan, stats, opts.verify && bot === opts.bots.at(-1));
+        if (capture && (!best || capture.log.length > best.log.length ||
+          (capture.log.length === best.log.length && capture.S.cleared > best.S.cleared))) best = capture;
+      }
+      if (best) replay.set(np, best);
+      const { reached, times, waves } = stats;
+      const defeated = type => waves.reduce((sum, row, w) =>
+        sum + (E.waveSpec(w).t === type ? row.entered - row.survived : 0), 0);
+      summaries.push({ 봇: bot, np, 클리어: `${stats.cleared}/${opts.seeds}`,
+        도달_최소: Math.min(...reached), 도달_P50: quantile(reached, 0.5), 도달_P90: quantile(reached, 0.9),
+        도달_최대: Math.max(...reached), 보스_패배: defeated("j") + defeated("b"), 일반_패배: defeated("n"), 적_최대: stats.maxEnemies, 타임아웃: waves.reduce((sum, w) => sum + w.timedOut, 0),
+        처리_P95_ms: quantile(times, 0.95).toFixed(2), 처리_최대_ms: times.reduce((a, b) => Math.max(a, b), 0).toFixed(2) });
+      if (!opts.summary) {
+        const distribution = Object.fromEntries([...new Set(reached)].sort((a, b) => a - b).map(w => [w, reached.filter(x => x === w).length]));
+        console.log(`\n${bot}, np=${np} — 마지막으로 진입한 웨이브별 횟수 ${JSON.stringify(distribution)}`);
+        details.push({ bot, np, rows: waves.map(({ entered, survived, loss }, i) => ({
+          웨이브: i + 1, 진입: entered,
+          생존률_전체: (100 * survived / opts.seeds).toFixed(1) + "%",
+          생존률_진입: entered ? (100 * survived / entered).toFixed(1) + "%" : "—",
+          평균_생명손실: entered ? (loss / entered).toFixed(2) : "—"
+        })) });
+      }
+    }
+  }
+  console.log(`시드 ${opts.start}–${opts.start + opts.seeds - 1}`);
+  console.table(summaries);
+  for (const { bot, np, rows } of details) {
+    console.log(`\n${bot}, np=${np}`);
+    console.table(rows);
+  }
+  for (const run of replay.values()) run.lastPrep = checkReplay(run);
+  if (replay.size) console.log(`같은 시드·행동 로그 재생 및 프레임 유무 결과 일치 (인원별 ${replay.size}건)`);
+  if (replay.has(4)) {
+    const { lastPrep } = replay.get(4), times = [];
+    let maxEnemies = 0, maxTicks = 0;
+    for (let w = 0; w < E.WAVES_N; w++) {
+      lastPrep.w = w;
+      const t = performance.now(), result = E.fight(lastPrep, true);
+      times.push(performance.now() - t);
+      maxEnemies = Math.max(maxEnemies, result.total);
+      maxTicks = Math.max(maxTicks, result.ticks);
+    }
+    assert.ok(maxEnemies <= 60);
+    console.log(`np=4 최장 생존 런의 최종 편성으로 프레임 포함 100웨이브 개별 전투: P95 ${quantile(times, 0.95).toFixed(2)} ms, 최대 ${Math.max(...times).toFixed(2)} ms, 최대 적 ${maxEnemies}, 최대 ${maxTicks}틱`);
+  }
+}
+
+if (require.main === module) main();
+module.exports = { weakPlan, strongPlan };

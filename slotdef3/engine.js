@@ -9,8 +9,19 @@
   else root.SD2 = factory();
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
-  const WAVES_N = 20, LANE = 10000, TICK_MAX = 900, MAXLV = 5, AWAKEN_MAX = 8, WILD = 6, GAP = 5;
-  const ITEM_CAP = 3, TRAIN_MAX = 10;
+  const WAVES_N = 100, LANE = 10000, TICK_MAX = 1050, MAXLV = 5, AWAKEN_MAX = 8, WILD = 6, GAP = 5;
+  const ITEM_CAP = 3, TRAIN_MAX = 35;
+  const EARLY_NORMAL_HP = [1080, 1900, 3200, 3800, 3000, 5600, 6800, 8300, 10500, 8100];
+  const OPENING_HP_RATE = [76, 84, 92];
+  const OPENING_ATTACK_RATE = [83, 89, 95];
+  const EARLY_BOSS_HP = [2350, 3700, 6800, 8300];
+  const MAX_NORMAL_ENEMIES = 53, MAX_SUMMONS = 6;
+  const CORE_WAVES = [2, 4, 6, 8, 10, 12, 16, 22, 32, 47, 64, 83, 94];
+  const STAGES = [
+    ["forest", "가을 숲"], ["dungeon", "던전"], ["volcano", "화산"], ["frost", "설원"], ["desert", "사막 유적"],
+    ["swamp", "독 늪"], ["storm", "폭풍 하늘 성채"], ["crystal", "수정 동굴"], ["abyss", "심연 지옥"], ["void", "공허의 옥좌"]
+  ].map(([key, name], i) => ({ n: i + 1, key, name, from: i * 10, to: i * 10 + 9 }));
+  const stageOf = w => Number.isInteger(w) && w >= 0 && w < WAVES_N ? STAGES[Math.floor(w / 10)] : undefined;
   const CLS = ["sw", "bw", "sh", "st", "sp", "hs"];
   const CLASSES = {
     sw: { name: "전사", hp: 230, atk: 20, def: 2, spd: 8, rng: 700, x: 3300, trait: "crit", role: "melee" },
@@ -65,17 +76,58 @@
   };
   const ITEM_IDS = Object.keys(ITEMS);
   // 적: hp, atk, def, spd(공격 간격 tick), rng, mv(tick당 이동), leak(요새 통과 시 생명 피해, 99=즉시 패배)
-  const E_ = (id, name, hp, atk, def, spd, rng, mv, leak) => ({ id, name, hp, atk, def, spd, rng, mv, leak });
+  const E_ = (id, name, hp, atk, def, spd, rng, mv, leak, ability) =>
+    ({ id, name, hp, atk, def, spd, rng, mv, leak, ...(ability ? { ability } : {}) });
+  const ENEMY_ABILITIES = {
+    rage: "체력이 절반 이하일 때 공격력 50% 증가",
+    shield: "전투 시작 시 최대 체력의 8%만큼 피해를 막는 방어막",
+    slow: "18틱마다 주변 아군의 공격 대기 시간을 2틱 늘림. 유닛당 10틱에 한 번까지 적용",
+    regen: "12틱마다 최대 체력의 1% 회복",
+    summon: "전투에 등장한 뒤 45틱마다 졸개 소환. 적 하나당 최대 2마리, 웨이브당 최대 6마리",
+    volley: "세 번째 공격마다 주 대상 근처의 아군 한 명도 공격"
+  };
   const ENEMIES = {
     e1: E_("e1", "고블린", 90, 10, 0, 10, 600, 45, 1), e2: E_("e2", "고블린 궁수", 70, 12, 0, 12, 2600, 40, 1),
     e3: E_("e3", "멧돼지", 170, 18, 1, 12, 600, 70, 1), e4: E_("e4", "늑대", 120, 14, 0, 8, 600, 90, 1),
     e5: E_("e5", "오크 전사", 430, 26, 3, 12, 700, 35, 1), e6: E_("e6", "해골병", 210, 16, 2, 10, 700, 40, 1),
     e7: E_("e7", "주술사", 150, 20, 0, 14, 2900, 35, 1), e8: E_("e8", "트롤", 1150, 40, 4, 15, 800, 28, 2),
-    j1: E_("j1", "심판관", 3600, 50, 6, 12, 1000, 20, 99), b1: E_("b1", "마왕", 9500, 70, 8, 10, 1600, 18, 99),
+    j1: E_("j1", "심판관", 3600, 42, 6, 12, 950, 20, 99), b1: E_("b1", "마왕", 9500, 52, 8, 10, 1150, 18, 99),
     d1: E_("d1", "동굴 박쥐", 110, 18, 0, 8, 600, 100, 1), d2: E_("d2", "독 슬라임", 600, 16, 2, 14, 600, 30, 1),
-    d3: E_("d3", "해골 기사", 500, 32, 5, 10, 700, 40, 1), d4: E_("d4", "석상 골렘", 1600, 50, 6, 15, 800, 25, 2),
-    d5: E_("d5", "암흑 마법사", 180, 40, 0, 12, 3000, 35, 1), j2: E_("j2", "미노타우로스", 6500, 70, 8, 10, 1000, 22, 99),
-    b2: E_("b2", "던전 드래곤", 18000, 100, 10, 9, 1700, 18, 99)
+    d3: E_("d3", "해골 기사", 500, 32, 5, 10, 700, 40, 1), d4: E_("d4", "석상 골렘", 1600, 44, 6, 15, 800, 25, 2),
+    d5: E_("d5", "암흑 마법사", 180, 32, 0, 13, 2500, 35, 1), j2: E_("j2", "미노타우로스", 6500, 70, 8, 10, 1000, 22, 99),
+    b2: E_("b2", "던전 드래곤", 18000, 70, 10, 10, 1500, 18, 99),
+    x3a: E_("x3a", "불꽃 도마뱀", 330, 27, 2, 8, 600, 82, 1, "rage"),
+    x3b: E_("x3b", "용암 골렘", 1250, 45, 8, 15, 800, 26, 2, "shield"),
+    x3m: E_("x3m", "화염 거인", 9600, 72, 9, 11, 1150, 23, 99, "rage"),
+    x3k: E_("x3k", "이프리트", 12500, 82, 9, 10, 1450, 21, 99, "rage"),
+    x4a: E_("x4a", "서리 늑대", 355, 29, 2, 8, 600, 89, 1),
+    x4b: E_("x4b", "얼음 정령", 610, 33, 3, 13, 2300, 34, 1, "slow"),
+    x4m: E_("x4m", "설인", 9500, 86, 10, 12, 1150, 22, 99, "slow"),
+    x4k: E_("x4k", "서리 여왕", 12200, 82, 9, 11, 1750, 20, 99, "slow"),
+    x5a: E_("x5a", "모래 전갈", 410, 38, 5, 9, 650, 67, 1, "volley"),
+    x5b: E_("x5b", "미라 전사", 910, 36, 7, 13, 750, 32, 2, "regen"),
+    x5m: E_("x5m", "스핑크스 수호자", 10400, 85, 12, 11, 1200, 23, 99, "shield"),
+    x5k: E_("x5k", "파라오", 12400, 90, 11, 10, 1550, 21, 99, "summon"),
+    x6a: E_("x6a", "독 두꺼비", 375, 38, 2, 13, 2180, 35, 1, "volley"),
+    x6b: E_("x6b", "부패 좀비", 910, 37, 5, 12, 700, 30, 2, "regen"),
+    x6m: E_("x6m", "썩은 고목", 10400, 92, 13, 13, 1250, 21, 99, "summon"),
+    x6k: E_("x6k", "늪 히드라", 12800, 138, 11, 10, 1820, 20, 99, "regen"),
+    x7a: E_("x7a", "하피", 365, 39, 2, 8, 700, 86, 1),
+    x7b: E_("x7b", "번개 정령", 510, 49, 3, 11, 2650, 39, 1, "volley"),
+    x7m: E_("x7m", "천둥 매", 11100, 88, 10, 8, 1300, 28, 99, "volley"),
+    x7k: E_("x7k", "폭풍 거인", 12900, 164, 13, 9, 2070, 22, 99, "volley"),
+    x8a: E_("x8a", "수정 거미", 340, 46, 6, 9, 680, 74, 1),
+    x8b: E_("x8b", "빛의 정령", 820, 51, 8, 14, 2350, 33, 1, "shield"),
+    x8m: E_("x8m", "수정 거신", 11200, 150, 15, 10, 2100, 22, 99, "shield"),
+    x8k: E_("x8k", "수정 바실리스크", 12800, 111, 14, 10, 1450, 21, 99, "slow"),
+    x9a: E_("x9a", "임프", 350, 40, 3, 10, 1520, 56, 1, "summon"),
+    x9b: E_("x9b", "지옥견", 685, 46, 7, 8, 680, 78, 1, "rage"),
+    x9m: E_("x9m", "악마 기사", 11600, 112, 15, 10, 1250, 25, 99, "rage"),
+    x9k: E_("x9k", "심연 군주", 13900, 120, 15, 10, 1450, 22, 99, "summon"),
+    x10a: E_("x10a", "공허 감시자", 495, 45, 5, 13, 2220, 43, 1, "volley"),
+    x10b: E_("x10b", "타락 천사", 850, 55, 8, 9, 890, 61, 2, "shield"),
+    x10m: E_("x10m", "몰락한 대천사", 12200, 124, 16, 10, 1350, 23, 99, "regen"),
+    x10k: E_("x10k", "공허의 왕", 15200, 440, 17, 7, 2680, 22, 99, "volley")
   };
   const WAVES = [
     { t: "n", g: [["e1", 4]] }, { t: "n", g: [["e1", 5], ["e2", 2]] }, { t: "n", g: [["e3", 6], ["e1", 6]] },
@@ -90,25 +142,41 @@
     { t: "j", g: [["d2", 5], ["d5", 4], ["j2", 1]] },
     { t: "n", g: [["d1", 12], ["d3", 7], ["d5", 5]] },
     { t: "n", g: [["d4", 4], ["d2", 8], ["e7", 5]] },
-    { t: "n", g: [["d3", 9], ["d5", 7], ["e8", 3]] },
+    { t: "n", g: [["d3", 11], ["d5", 5], ["e8", 3]] },
     { t: "n", g: [["d4", 5], ["d1", 13], ["d2", 8]] },
     { t: "b", g: [["d3", 8], ["d5", 6], ["d4", 3], ["b2", 1]] }
   ];
-  const DUNGEON_PATTERNS = WAVES.slice(10, 19).map(w => w.g.filter(([id]) => ENEMIES[id].leak !== 99));
-  const ENDLESS_BOSSES = ["j1", "b1", "j2", "b2"];
-  function waveSpec(w) {
-    if (w < WAVES_N) return WAVES[w];
-    const offset = w - WAVES_N, g = DUNGEON_PATTERNS[offset % DUNGEON_PATTERNS.length];
-    if (w % 5 !== 4) return { t: "n", g };
-    const boss = ENDLESS_BOSSES[Math.floor(offset / 5) % ENDLESS_BOSSES.length];
-    return { t: boss.startsWith("j") ? "j" : "b", g: [...g, [boss, 1]] };
+  // 각 전장의 기존 적 지원군. 전장 첫 웨이브에는 신규 적만 등장한다.
+  const SUPPORT = [
+    ["e3", "e7"], ["d1", "e6"], ["e4", "d3"], ["d1", "e5"],
+    ["e7", "d2"], ["e6", "d5"], ["d1", "d4"], ["e4", "d5"]
+  ];
+  for (let n = 3; n <= STAGES.length; n++) {
+    const a = "x" + n + "a", b = "x" + n + "b", m = "x" + n + "m", k = "x" + n + "k";
+    const [fast, heavy] = SUPPORT[n - 3];
+    // 두꺼비와 임프의 전장에서는 초반에 전열 적을 먼저 늘린다.
+    const rangedOpening = n === 6 || n === 9;
+    const fourthA = n === 9 ? 10 : n === 6 ? 14 : 19;
+    WAVES.push(
+      { t: "n", g: [[a, 14], [b, 7]] },
+      { t: "n", g: [[a, rangedOpening ? 11 : 17], [b, rangedOpening ? 12 : 6], [fast, 4]] },
+      { t: "n", g: [[a, 12], [b, 10], [heavy, 4]] },
+      { t: "n", g: [[a, fourthA], [b, 28 - fourthA], [fast, 5]] },
+      { t: "j", g: [[a, 11], [b, 6], [m, 1]] },
+      { t: "n", g: [[a, 18], [b, 10], [heavy, 5]] },
+      { t: "n", g: [[a, 15], [b, 12], [fast, 7]] },
+      { t: "n", g: [[a, 21], [b, 10], [heavy, 5]] },
+      { t: "n", g: [[a, 18], [b, 13], [fast, 6], [heavy, 4]] },
+      { t: "b", g: [[a, 14], [b, 9], [k, 1]] }
+    );
   }
+  function waveSpec(w) { return stageOf(w) ? WAVES[w] : undefined; }
   const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
 
   function mix(a) { a = Math.imul(a ^ (a >>> 16), 0x85ebca6b); a = Math.imul(a ^ (a >>> 13), 0xc2b2ae35); return (a ^ (a >>> 16)) >>> 0; }
   function rngOf(seed, a, b, c) { let s = mix((seed ^ Math.imul(a + 1, 0x9e3779b1)) >>> 0); s = mix((s ^ Math.imul(b + 7, 0x85ebca6b)) >>> 0); s = mix((s ^ Math.imul(c + 13, 0xc2b2ae35)) >>> 0); return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
-  function newPlayer() { return { gold: 360, gem: 1, grid: [0, 1, 2, 3, 0, 1, 2, 3, 0], army: [], cores: [], items: [], nudge: 0, spins: 0, last: -1, offer: null, rer: 0, train: Object.fromEntries(CLS.map(c => [c, 0])), srer: 0, shop: [], bought: [], log: [] }; }
+  function newPlayer() { return { gold: 450, gem: 1, nextUnit: 0, grid: [0, 1, 2, 3, 0, 1, 2, 3, 0], army: [], cores: [], items: [], nudge: 0, spins: 0, last: -1, offer: null, rer: 0, train: Object.fromEntries(CLS.map(c => [c, 0])), srer: 0, shop: [], bought: [], log: [] }; }
   function setup(np, seed) {
     const S = { np, seed, w: 0, lives: 4 + np, maxLives: 4 + np, over: 0, cleared: 0, uid: 1, P: [], hist: [] };
     for (let p = 0; p < np; p++) S.P.push(newPlayer());
@@ -122,10 +190,10 @@
   const itemCount = (P, id) => P.items.filter(i => i === id).length;
   const itemMaxed = (P, id) => !consumable(ITEMS[id]) && itemCount(P, id) >= ITEM_CAP;
   const itemSum = (P, k) => ITEM_IDS.reduce((sum, id) => sum + (ITEMS[id][k] || 0) * Math.min(ITEM_CAP, itemCount(P, id)), 0);
-  const trainCost = (P, cls) => 100 + 80 * P.train[cls];
-  const shopReCost = P => 50 + 30 * P.srer;
+  const trainCost = (P, cls) => 100 + 65 * P.train[cls] + 4 * P.train[cls] * P.train[cls];
+  const shopReCost = P => 50 + 30 * P.srer + 12 * P.srer * (P.srer - 1);
   const capOf = P => 8 + (hasCore(P, "compass") ? 1 : 0);
-  const spinCost = (S, P) => Math.max(10, 30 + 8 * P.spins - itemSum(P, "cheap"));
+  const spinCost = (S, P) => Math.max(10, 26 + 7 * P.spins + Math.floor(S.w / 4) - itemSum(P, "cheap"));
   const freeSpins = P => (hasCore(P, "dice") ? 1 : 0) + itemSum(P, "free");
   const nudgeMax = P => 1 + (hasCore(P, "hourglass") ? 1 : 0);
   function activeCls(w) { return w < 2 ? 4 : w < 4 ? 5 : 6; }
@@ -136,7 +204,7 @@
       P.nudge = 0; P.spins = 0;
       if (hasCore(P, "skull_coin")) P.gold += 45;
       P.srer = 0; rollShop(S, p);
-      P.rer = 0; P.offer = w % 2 === 1 && P.cores.length < CORE_IDS.length ? coreOffer(S, p, 0) : null;
+      P.rer = 0; P.offer = CORE_WAVES.includes(w + 1) && P.cores.length < CORE_IDS.length ? coreOffer(S, p, 0) : null;
     });
   }
   function rollShop(S, p) {
@@ -175,7 +243,10 @@
   function lvMul(lv) { return 100 + 30 * (lv - 1); }
   function newUnit(S, P, cls, p, idx, prism) {
     const base = prism ? PRISM : CLASSES[cls];
-    const u = { id: S.uid++, cls: prism ? "pr" : cls, lv: 1, evo: "", x: base.x - 300 * (idx % 3), y: (p + idx) % 3, tr: [], hpx: hasCore(P, "anvil") ? 120 : 100 };
+    // 각 좌석은 같은 준비 상태에서 행동을 만들므로 다른 좌석의 소환이 ID에 영향을 주면 안 된다.
+    const id = p + 1 + (S.np | 1) * P.nextUnit++;
+    S.uid++;
+    const u = { id, cls: prism ? "pr" : cls, lv: 1, evo: "", x: base.x - 300 * (idx % 3), y: (p + idx) % 3, tr: [], hpx: hasCore(P, "anvil") ? 120 : 100 };
     return u;
   }
   function addUnit(S, p, cls, prism) {
@@ -191,7 +262,7 @@
   function traitOf(u) { return (u.cls === "pr" ? PRISM : CLASSES[u.cls]).trait; }
 
   function act(S, p, a) {
-    const P = S.P[p]; if (S.over) return { err: "over" };
+    const P = S.P[p]; if (S.over || S.cleared) return { err: "over" };
     switch (a.t) {
       case "spin": {
         const free = P.spins < freeSpins(P), cost = free ? 0 : spinCost(S, P);
@@ -280,18 +351,43 @@
 
   // ───────── 전투 ─────────
   function waveFor(S) {
-    const wv = waveSpec(S.w), k = Math.max(0, S.w - WAVES_N + 1);
-    const cm = (100 + 120 * (S.np - 1)) * (1 + 0.08 * k);
-    const dungeon = S.w >= 10 ? 1.55 : 1;
-    const coop = k ? 1 + 0.06 * (S.np - 1) : 1;
-    const hm = Math.round((300 + 180 * (S.np - 1) + 12 * S.w) * dungeon * (1 + 0.16 * k) * coop);
-    const bossHm = Math.round((100 + 70 * (S.np - 1)) * (S.w >= 10 ? 1.5 : 1) * (1 + 0.28 * k) * coop);
-    const out = [];
-    wv.g.forEach(([id, n]) => {
-      const big = ENEMIES[id].leak === 99, cnt = big ? 1 : Math.max(1, Math.round(n * cm / 100));
-      for (let i = 0; i < cnt; i++) out.push({ id, hpm: big ? bossHm : hm });
+    const wv = waveSpec(S.w);
+    if (!wv) return [];
+    const w = S.w, allies = S.np - 1;
+    const opening = w % 10;
+    const normalBudget = w < 10 ? EARLY_NORMAL_HP[w] : w < 20 ? 10500 + 1450 * (w - 10) : 28500 + 3720 * (w - 20);
+    const escortRate = w < 10 ? 100 : wv.t === "j" ? 63 : wv.t === "b" ? 71 : (OPENING_HP_RATE[opening] ?? 100);
+    const stageBossBonus = wv.t === "b" ? 9000 + 730 * Math.max(0, 24 - Math.abs(w - 64)) : 0;
+    const bossBudget = w < 20 ? EARLY_BOSS_HP[Math.floor(w / 5)] : 22000 + 780 * (w - 20) + stageBossBonus;
+    const count = wv.g.reduce((sum, [id, n]) => sum + (ENEMIES[id].leak === 99 ? 0 : n), 0);
+    const slots = Math.min(MAX_NORMAL_ENEMIES, Math.round(count * (100 + 55 * allies) / 100));
+    let assigned = 0, seen = 0;
+    const groups = wv.g.map(([id, n]) => {
+      if (ENEMIES[id].leak === 99) return [id, 1];
+      seen += n;
+      const target = Math.round(seen * slots / count), cnt = target - assigned;
+      assigned = target;
+      return [id, cnt];
     });
-    // 섞기 (결정적): 약한 적 먼저, 보스는 마지막
+    const baseHp = groups.reduce((sum, [id, n]) => sum + (ENEMIES[id].leak === 99 ? 0 : ENEMIES[id].hp * n), 0);
+    const normalHp = Math.round(normalBudget * escortRate * (100 + (108 + Math.floor(w / 2)) * allies) / (100 * baseHp));
+    // 3–4인 초중반에는 훈련과 전직이 갖춰지기 전의 보스 체력 증가를 완화한다.
+    const midCoopRelief = Math.floor(Math.max(0, 20 - Math.abs(w - 39)) * Math.max(0, allies - 1) * 5 / 4);
+    const bossHp = bossBudget * (100 + (110 + Math.floor(w / 2) - midCoopRelief + Math.max(0, w - 62) * 2) * allies);
+    const openingAttack = w < 10 ? 100 : (OPENING_ATTACK_RATE[opening] ?? 100);
+    const attackPct = w < 20 ? 48 + Math.floor(w / 3) : Math.min(100, 55 + Math.floor((w - 20) * 9 / 4));
+    const attackBonus = Math.floor(Math.max(0, w - 16) * 43 / 100) + Math.floor(allies * Math.max(0, w - 16) / 21);
+    const out = [];
+    groups.forEach(([id, cnt]) => {
+      const enemy = ENEMIES[id];
+      const boss = enemy.leak === 99;
+      const hpm = boss ? Math.round(bossHp / enemy.hp) : normalHp;
+      const bossAttack = boss ? Math.max(0, w - 39) * allies : 0;
+      const royalAttack = boss && w === WAVES_N - 1 ? 325 * allies + 20 * Math.max(0, allies - 1) : 0;
+      const pct = Math.floor(attackPct * (boss && w < 20 ? 75 : openingAttack) / 100);
+      for (let i = 0; i < cnt; i++) out.push({ id, hpm, attackBonus: attackBonus + bossAttack + royalAttack, attackPct: pct });
+    });
+    // 일반 적 순서만 시드로 섞고 보스는 마지막에 둔다.
     const r = rngOf(S.seed, 700 + S.w, 0, 0);
     const norm = out.filter(e => ENEMIES[e.id].leak !== 99); for (let i = norm.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [norm[i], norm[j]] = [norm[j], norm[i]]; }
     return norm.concat(out.filter(e => ENEMIES[e.id].leak === 99));
@@ -300,7 +396,7 @@
     const us = [];
     S.P.forEach((P, p) => {
       const ba = 100 + itemSum(P, "atk") + (hasCore(P, "banner") ? 12 : 0), bh = 100 + itemSum(P, "hp"), bd = itemSum(P, "def"), bs = itemSum(P, "spd");
-      P.army.forEach(u => {
+      P.army.forEach((u, i) => {
         const base = u.cls === "pr" ? PRISM : CLASSES[u.cls], ev = u.evo ? EVO[u.cls][u.evo] : null, m = lvMul(u.lv);
         const tr = [traitOf(u)].concat(u.tr || [], ev ? ev.tr : []);
         let spd = base.spd * (ev ? ev.spd : 100) / 100; spd = spd * (100 - bs) / 100; if (tr.indexOf("swift") >= 0) spd = spd * 85 / 100;
@@ -309,7 +405,7 @@
         us.push({
           id: u.id, p, cls: u.cls, evo: u.evo, lv: u.lv, x: Math.max(300, u.x), y: u.y, hp, mhp: hp,
           atk: Math.round(base.atk * m / 100 * (ev ? ev.atk : 100) / 100 * ba / 100 * tm / 100), def: base.def + bd + (tr.indexOf("guard") >= 0 ? 2 * tr.filter(t => t === "guard").length : 0),
-          spd: Math.max(2, Math.round(spd)), rng: base.rng + (ev && ev.rng ? Math.round(base.rng * ev.rng / 100) - base.rng : 0), cd: 3 + (u.id % 3), tr,
+          spd: Math.max(2, Math.round(spd)), rng: base.rng + (ev && ev.rng ? Math.round(base.rng * ev.rng / 100) - base.rng : 0), cd: 3 + ((i + p + 1) % 3), tr,
           heal: tr.indexOf("heal") >= 0, aura: tr.indexOf("aura") >= 0, thorns: tr.indexOf("thorns") >= 0, hits: 0, alive: 1
         });
       });
@@ -318,14 +414,55 @@
   }
   function fight(S, withFrames) {
     const units = buildUnits(S), wave = waveFor(S), E = [], frames = [], init = units.map(u => ({ id: u.id, p: u.p, cls: u.cls, evo: u.evo, lv: u.lv, x: u.x, y: u.y, mhp: u.mhp }));
-    let spawn = 0, leaks = 0, instant = 0, kills = 0, t = 0, ev = [];
+    const finalWave = S.w === WAVES_N - 1;
+    let spawn = 0, summons = 0, leaks = 0, instant = 0, kills = 0, t = 0, ev = [], finalBossDefeated = false;
+    function captureFrame() {
+      const finished = new Set(ev.filter(v => v[0] === 3 || v[0] === 5).map(v => v[1]));
+      frames.push({
+        t,
+        e: E.filter(e => e.alive || finished.has(e.i)).map(e => [e.i, e.id, e.x, Math.max(0, e.hp), e.mhp]),
+        u: units.map(u => [u.id, Math.max(0, u.hp), u.alive ? 1 : 0, u.x]),
+        ev
+      });
+      ev = [];
+    }
     const dmgOf = (atk, def) => Math.max(1, atk - def);
-    const tickLimit = S.w < WAVES_N ? TICK_MAX : Math.max(TICK_MAX, (wave.length - 1) * GAP + 600);
-    for (t = 1; t <= tickLimit; t++) {
+    function spawnEnemy(w, i, x) {
+      const d = ENEMIES[w.id], hp = Math.round(d.hp * w.hpm / 100);
+      const ability = i < wave.length ? d.ability : undefined;
+      E.push({ i, id: w.id, x, hp, mhp: hp, atk: Math.floor(d.atk * (w.attackPct || 100) / 100) + w.attackBonus, def: d.def, spd: d.spd, rng: d.rng, mv: d.mv,
+        cd: 4, alive: 1, leak: d.leak, ability, shield: ability === "shield" ? Math.floor(hp * 8 / 100) : 0,
+        age: 0, hits: 0, summons: 0 });
+    }
+    function hitEnemy(e, damage) {
+      const blocked = Math.min(e.shield, damage);
+      e.shield -= blocked;
+      e.hp -= damage - blocked;
+      return damage - blocked;
+    }
+    function killEnemy(e, damage) {
+      if (e.hp > 0) return;
+      e.alive = 0; kills++;
+      if (finalWave && e.leak === 99) finalBossDefeated = true;
+      if (withFrames) ev.push([3, e.i, damage]);
+    }
+    function enemyAttack(e, u, atk) {
+      const damage = dmgOf(atk, u.def);
+      u.hp -= damage;
+      if (withFrames) ev.push([2, e.i, u.id, damage]);
+      if (e.alive && u.thorns && Math.abs(e.x - u.x) <= 1000) {
+        const reflected = hitEnemy(e, Math.max(1, Math.round(damage * 4 / 10)));
+        killEnemy(e, reflected);
+      }
+      if (u.hp <= 0) {
+        u.alive = 0;
+        if (withFrames) ev.push([4, u.id]);
+      }
+    }
+    for (t = 1; t <= TICK_MAX; t++) {
       if (spawn < wave.length && (t - 1) % GAP === 0) {
-        const w = wave[spawn], d = ENEMIES[w.id], n = spawn++;
-        const hp = Math.round(d.hp * w.hpm / 100);
-        E.push({ i: n, id: w.id, x: LANE + (n % 3) * 160, hp, mhp: hp, atk: d.atk + Math.floor(S.w * 1.2), def: d.def, spd: d.spd, rng: d.rng, mv: d.mv, cd: 4, alive: 1, leak: d.leak });
+        const n = spawn++;
+        spawnEnemy(wave[n], n, LANE + (n % 3) * 160);
       }
       // 아군 행동
       for (const u of units) {
@@ -338,7 +475,7 @@
         if (u.heal) {
           let tg = null, br = 101;
           for (const o of units) if (o.alive && o.hp < o.mhp && Math.abs(o.x - u.x) <= 3000) { const r = o.hp * 100 / o.mhp; if (r < br) { br = r; tg = o; } }
-          if (tg) { const am = Math.max(4, Math.round(u.atk * 1.4)); tg.hp = Math.min(tg.mhp, tg.hp + am); u.cd = u.spd; ev.push([6, u.id, tg.id, am]); continue; }
+          if (tg) { const am = Math.max(4, Math.round(u.atk * 1.4)); tg.hp = Math.min(tg.mhp, tg.hp + am); u.cd = u.spd; if (withFrames) ev.push([6, u.id, tg.id, am]); continue; }
         }
         let tg = null, bd = 1e9;
         for (const e of E) if (e.alive && e.x > u.x - 200) { const d = e.x - u.x; if (d <= u.rng && d < bd) { bd = d; tg = e; } }
@@ -348,44 +485,63 @@
         if (aoe) { for (const e of E) if (e.alive && e !== tg && Math.abs(e.x - tg.x) <= aoe) hit.push(e); }
         else if (u.tr.indexOf("pierce") >= 0) { let nx = null, nd = 1e9; for (const e of E) if (e.alive && e !== tg && e.x > tg.x && e.x - tg.x < 1600 && e.x - tg.x < nd) { nd = e.x - tg.x; nx = e; } if (nx) hit.push(nx); }
         hit.forEach((e, k) => {
-          const d = k === 0 ? dm : Math.max(1, Math.round(dm * 6 / 10)); e.hp -= d;
-          if (k === 0) ev.push([1, u.id, e.i, d, aoe ? 1 : 0, crit]); else ev.push([9, e.i, d]);
-          if (e.hp <= 0 && e.alive) { e.alive = 0; kills++; ev.push([3, e.i, d]); }
+          const d = hitEnemy(e, k === 0 ? dm : Math.max(1, Math.round(dm * 6 / 10)));
+          if (withFrames) {
+            if (k === 0) ev.push([1, u.id, e.i, d, aoe ? 1 : 0, crit]); else ev.push([9, e.i, d]);
+          }
+          killEnemy(e, d);
         });
         u.cd = u.spd;
         if (u.aura) { for (const o of units) if (o.alive && o !== u && o.hp < o.mhp && Math.abs(o.x - u.x) <= 2000) { const am = Math.max(2, Math.round(o.mhp * 3 / 100)); o.hp = Math.min(o.mhp, o.hp + am); } }
       }
       // 적 행동
       for (const e of E) {
+        if (finalBossDefeated || (finalWave && leaks >= S.lives)) break;
         if (!e.alive) continue;
+        e.age++;
+        if (e.ability === "regen" && e.age % 12 === 0) e.hp = Math.min(e.mhp, e.hp + Math.max(1, Math.floor(e.mhp / 100)));
+        if (e.ability === "slow" && e.age % 18 === 0) {
+          for (const u of units) if (u.alive && t - (u.slowedAt ?? -10) >= 10 && Math.abs(u.x - e.x) <= 1500) { u.cd += 2; u.slowedAt = t; }
+        }
+        if (e.ability === "summon" && summons < MAX_SUMMONS && e.summons < 2 && e.age % 45 === 0) {
+          spawnEnemy({ id: S.w < 80 ? "e6" : "x9a", hpm: 100 + 5 * S.w, attackBonus: Math.floor(S.w / 4) }, wave.length + summons, e.x + 300);
+          e.summons++; summons++;
+        }
         if (e.cd > 0) e.cd--;
         let tg = null, bd = 1e9;
         for (const u of units) if (u.alive) { const d = Math.abs(e.x - u.x); if (d <= e.rng && d < bd) { bd = d; tg = u; } }
         if (tg) {
           if (e.cd <= 0) {
-            const d = dmgOf(e.atk, tg.def); tg.hp -= d; e.cd = e.spd; ev.push([2, e.i, tg.id, d]);
-            if (tg.thorns && Math.abs(e.x - tg.x) <= 1000) { const rd = Math.max(1, Math.round(d * 4 / 10)); e.hp -= rd; if (e.hp <= 0 && e.alive) { e.alive = 0; kills++; ev.push([3, e.i, rd]); } }
-            if (tg.hp <= 0) { tg.alive = 0; ev.push([4, tg.id]); }
+            const atk = e.ability === "rage" && e.hp * 2 <= e.mhp ? Math.floor(e.atk * 3 / 2) : e.atk;
+            e.cd = e.spd;
+            if (e.ability === "volley" && ++e.hits % 3 === 0) {
+              const other = units.find(u => u.alive && u !== tg && Math.abs(u.x - tg.x) <= 900 && Math.abs(e.x - u.x) <= e.rng);
+              enemyAttack(e, tg, atk);
+              if (other) enemyAttack(e, other, atk);
+            } else {
+              enemyAttack(e, tg, atk);
+            }
           }
         } else {
           e.x -= e.mv;
-          if (e.x <= 0) { e.alive = 0; if (e.leak >= 99) instant = 1; else leaks += e.leak; ev.push([5, e.i, e.leak]); }
+          if (e.x <= 0) { e.alive = 0; if (e.leak >= 99) instant = 1; else leaks += e.leak; if (withFrames) ev.push([5, e.i, e.leak]); }
         }
       }
-      if (withFrames && (t % 2 === 0)) {
-        frames.push({ t, e: E.filter(e => e.alive || ev.some(v => (v[0] === 3 || v[0] === 5) && v[1] === e.i)).map(e => [e.i, e.id, e.x, Math.max(0, e.hp), e.mhp]), u: units.map(u => [u.id, Math.max(0, u.hp), u.alive ? 1 : 0, u.x]), ev });
-        ev = [];
-      }
-      if (!withFrames) ev.length = 0;
+      if (withFrames && t % 2 === 0) captureFrame();
       if (spawn >= wave.length && !E.some(e => e.alive)) break;
-      if (instant) break;
+      if (instant || finalBossDefeated || (finalWave && leaks >= S.lives)) break;
     }
-    const left = E.filter(e => e.alive); left.forEach(e => { if (e.leak >= 99) instant = 1; else leaks += e.leak; });
-    if (withFrames && ev.length) frames.push({ t, e: [], u: units.map(u => [u.id, Math.max(0, u.hp), u.alive ? 1 : 0, u.x]), ev });
-    return { units: init, leaks, instant, kills, total: wave.length, ticks: t, frames, deaths: units.filter(u => !u.alive).length };
+    if (!finalBossDefeated) {
+      for (const e of E) if (e.alive) {
+        if (e.leak >= 99) instant = 1; else leaks += e.leak;
+      }
+    }
+    if (withFrames && ev.length) captureFrame();
+    return { units: init, leaks, instant, kills, timedOut: t > TICK_MAX, total: wave.length + summons, ticks: wave.length ? Math.min(t, TICK_MAX) : 0, frames, deaths: units.filter(u => !u.alive).length };
   }
 
   function resolve(S, acts, opts) {
+    if (S.over || S.cleared) return null;
     acts = acts || [];
     S.P.forEach((P, p) => { (acts[p] || []).forEach(a => act(S, p, a)); });
     const res = fight(S, opts && opts.frames), wv = waveSpec(S.w);
@@ -395,11 +551,12 @@
     else if (S.w === WAVES_N - 1) S.cleared = 1;
     if (!S.over) {
       S.P.forEach(P => {
-        let g = 110 + 30 * S.w; g += Math.floor(g * itemSum(P, "bonus") / 100); P.gold += g;
+        let g = 150 + 30 * Math.min(S.w, 19) + 36 * Math.max(0, S.w - 19); g += Math.floor(g * itemSum(P, "bonus") / 100); P.gold += g;
         if (S.w > 0 && S.w % 2 === 0) P.gem++; if (hasCore(P, "gemstone")) P.gem++;
         P.rewardGold = g;
       });
-      S.w++; startWave(S);
+      S.w++;
+      if (!S.cleared) startWave(S);
     }
     S.hist.push({ w: res.wave, leaks: res.leaks, kills: res.kills });
     return res;
@@ -407,6 +564,7 @@
 
   // 컴퓨터 플레이어: 합리적으로 스핀 → 흡수/전직 → 코어/상점 → 배치
   function botPlan(S, p) {
+    if (S.over || S.cleared) return [];
     const T = clone(S), acts = [], P = T.P[p];
     const doit = a => { const r = act(T, p, a); if (!r.err) acts.push(a); return r; };
     if (P.offer) doit({ t: "core", i: 0 });
@@ -451,5 +609,5 @@
     return acts;
   }
 
-  return { WAVES_N, LANE, CLS, CLASSES, EVO, PRISM, TRAITS, CORES, CORE_IDS, ITEMS, ENEMIES, WAVES, LINES, WILD, MAXLV, AWAKEN_MAX, TRAIN_MAX, maxLvOf, setup, clone, act, resolve, fight, waveSpec, waveFor, evalGrid, botPlan, spinCost, freeSpins, nudgeMax, capOf, lvMul, hasCore, itemCount, itemMaxed, trainCost, shopReCost, buildUnits, addUnit, activeCls };
+  return { WAVES_N, STAGES, stageOf, ENEMY_ABILITIES, TICK_MAX, LANE, CLS, CLASSES, EVO, PRISM, TRAITS, CORES, CORE_IDS, ITEMS, ENEMIES, WAVES, LINES, WILD, MAXLV, AWAKEN_MAX, TRAIN_MAX, maxLvOf, setup, clone, act, resolve, fight, waveSpec, waveFor, evalGrid, botPlan, spinCost, freeSpins, nudgeMax, capOf, lvMul, hasCore, itemCount, itemMaxed, trainCost, shopReCost, buildUnits, addUnit, activeCls };
 });
