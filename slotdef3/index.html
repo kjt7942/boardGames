@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="../theme.css"><link rel="stylesheet" href="theme.css">
 </head>
 <body class="s2">
-<script src="../fx.js"></script><script src="../firebase-config.js"></script><script src="../net.js"></script><script src="engine.js"></script><script src="../partykit.js"></script><script src="../slotdef/audio.js"></script>
+<script src="../fx.js"></script><script src="../firebase-config.js"></script><script src="../net.js"></script><script src="engine.js"></script><script src="../partykit.js"></script><script src="../slotdef/audio.js"></script><script src="bgm.js"></script>
 <script>
 (()=>{
 "use strict";
@@ -21,7 +21,8 @@ const PKUI=PK.shell({title:"슬롯 디펜스 3",icon:"🎰",color:"#c9993a",tagl
   "<b>배치</b>: 내 병사 목록에서 선택한 뒤 전장의 빈 곳을 누르거나 병사를 끌어 위치를 정해요. 탱커는 앞에, 궁수·마법사는 뒤에 두세요.",
   "<b>흡수 ⚗️</b>: 병사를 선택해 다른 병사를 <b>흡수</b>시키면 레벨이 올라가고 특성을 물려받아요. LV5가 되면 <b>전직</b>(2갈래 중 선택)! 전직한 병사는 LV8까지 각성! 프리즘 기사는 LV5가 최고예요.",
   "<b>코어와 상점</b>: 웨이브 중간에 <b>코어</b>(슬롯 규칙을 바꾸는 유물) 3장 중 하나를 고르고, <b>상점</b>에서 장비를 종류당 3개까지 보유할 수 있어요. 골드로 상점을 새로고침하거나 훈련소에서 병사의 클래스별 공격력과 체력을 높일 수 있어요.",
-  "<b>협동</b>: 모두의 병사가 한 전장에서 함께 싸워요. 인원이 많을수록 적도 많아져요. 병사가 쓰러져도 다음 웨이브에 다시 돌아와요."],
+  "<b>협동</b>: 모두의 병사가 한 전장에서 함께 싸워요. 인원이 많을수록 적도 많아져요. 병사가 쓰러져도 다음 웨이브에 다시 돌아와요.",
+  "<b>음악</b>: Kevin MacLeod (<a href='https://incompetech.com' target='_blank' rel='noopener'>incompetech.com</a>), <a href='https://creativecommons.org/licenses/by/4.0/' target='_blank' rel='noopener'>CC BY 4.0</a> · 반복 재생용으로 편집. Heroic Age, Crypto, Volatile Reaction, Night Vigil, Curse of the Scarab, Wretched Destroyer, Unholy Knight, Mystic Force, Some Amount of Evil, Hero Down, Death and Axes, Final Battle of the Dark Wizards"],
  onStart:sel=>{if(sel.mode==="solo")startSolo(1+sel.n);else openOnline()},
  onNew:()=>{const c=ctx;stop();if(c&&c.leave&&!c.isSolo)c.leave()}});
 const setVH=()=>{const h=(window.visualViewport&&visualViewport.height)||innerHeight;document.documentElement.style.setProperty("--vh",Math.round(h)+"px")};setVH();addEventListener("resize",setVH);addEventListener("orientationchange",setVH);if(window.visualViewport)visualViewport.addEventListener("resize",setVH);
@@ -74,7 +75,10 @@ const refreshCont=()=>{
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const FALL={spin_start:"whoosh",spin_stop:"pop",lock:"tap",merge:"magic",coin:"ok",relic:"ok",ready:"ok",wave_start:"start",boss_roar:"bad",melee_hit:"tap",arrow:"whoosh",fire_cast:"whoosh",fire_boom:"pop",heal:"ok",enemy_hit:"tap",enemy_die:"pop",enemy_die_big:"bad",unit_die:"no",base_hit:"bad",victory:"win",defeat:"lose"};
 const snd=(n,v,r)=>{try{if(window.SDAudio&&SDAudio.has&&SDAudio.has(n)){SDAudio.play(n,v==null?1:v,r||1);return}FX.sfx(FALL[n]||n)}catch(e){}};
-const music=n=>{try{window.SDAudio&&SDAudio.music(n)}catch(e){}};
+const music=n=>{try{window.S3BGM&&S3BGM.play(n)}catch(e){}};
+const stageTrack=w=>{const i=Math.min(w,E.WAVES_N-1),st=E.stageOf&&E.stageOf(i);return st?st.key:"forest"};
+// 5·10번째 웨이브 전투는 보스곡, 100웨이브는 최종 보스곡, 나머지는 전장곡.
+const battleTrack=w=>w===E.WAVES_N-1?"final":w%5===4?"boss":stageTrack(w);
 const EMO={sw:"⚔️",bw:"🏹",sh:"🛡️",st:"🪄",sp:"🔱",hs:"🐎",pr:"💎",e1:"👺",e2:"🏹",e3:"🐗",e4:"🐺",e5:"👹",e6:"💀",e7:"🧙",e8:"🧌",j1:"⚖️",b1:"😈",d1:"🦇",d2:"🟢",d3:"⚔️",d4:"🗿",d5:"🧙",j2:"👹",b2:"🐉",wild:"🃏",x3a:"🦎",x3b:"🪨",x3m:"🔥",x3k:"🔥",x4a:"🐺",x4b:"❄️",x4m:"🦍",x4k:"👑",x5a:"🦂",x5b:"🧟",x5m:"🦁",x5k:"👑",x6a:"🐸",x6b:"🧟",x6m:"🌳",x6k:"🐉",x7a:"🦅",x7b:"⚡",x7m:"🦅",x7k:"🌩️",x8a:"🕷️",x8b:"✨",x8m:"💎",x8k:"🐍",x9a:"👿",x9b:"🐕",x9m:"⚔️",x9k:"👹",x10a:"👁️",x10b:"😇",x10m:"👼",x10k:"👑"};
 const SYM=["sw","bw","sh","st","sp","hs","wild"];
 const TNAME={crit:"치명",pierce:"관통",guard:"수호",splash:"범위",thorns:"가시",swift:"신속",aura:"가호",heal:"치유"};
@@ -152,7 +156,7 @@ function enterPrep(savedActs=[]){
   timerEnd=Date.now()+prepMs();clearInterval(tickT);tickT=setInterval(timerTick,500);
   if(ctx&&ctx.isHost&&!ctx.isSolo){clearTimeout(hostT);const r=base.w;hostT=setTimeout(()=>{if(ctx&&base&&base.w===r&&!complete(r))ctx.put("adv"+r,1)},prepMs()+4000)}
   if(ctx&&ctx.isSolo&&np>1&&!committed){botT.forEach(clearTimeout);botT=[];for(let p=1;p<np;p++){const r=base.w;botT.push(setTimeout(()=>{if(ctx&&base&&base.w===r&&DATA["d"+r+"_"+p]===undefined)ctx.put("d"+r+"_"+p,E.botPlan(base,p))},2500+p*1800))}}
-  music("prep_loop");snd("wave_start",.7);
+  music(stageTrack(base.w));snd("wave_start",.7);
   if(work.P[me].offer)modal="core";
   draw();saveGame();
   const stage=stageOf(base.w);if(base.w%10===0&&stage.n!==announcedStage){announcedStage=stage.n;try{FX.banner("🗺️ 새로운 전장 — "+stage.name,"#c9a8ff")}catch(e){}}
@@ -330,7 +334,7 @@ function bindField(){
 // ───── 전투 연출 ─────
 function playNext(){
   const q=queue.shift();if(!q)return;
-  recordWave(q.w+1);phase="battle";modal="";clearInterval(tickT);clearTimeout(hostT);botT.forEach(clearTimeout);music("battle_loop");
+  recordWave(q.w+1);phase="battle";modal="";clearInterval(tickT);clearTimeout(hostT);botT.forEach(clearTimeout);music(battleTrack(q.w));
   const S0=E.clone(q.pre),res=E.resolve(S0,q.acts,{frames:true}),fr=res.frames;
   lastRes=res;
   const SA=E.clone(q.pre);SA.P.forEach((P,p)=>(q.acts[p]||[]).forEach(a=>E.act(SA,p,a)));
