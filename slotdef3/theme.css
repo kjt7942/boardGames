@@ -404,6 +404,15 @@ body.s2 .fxBanner b{-webkit-text-stroke:0;letter-spacing:0;font-family:"Noto San
 .s2-stage .s2-sheet .s2-row2{display:flex;justify-content:flex-end;gap:2cqw}
 .s2-stage .s2-sheet .s2-row2 .s2-btn{min-width:22cqw}
 .s2-stage .s2-sheet .s2-row2>span{display:none}
+.s3-fuse-entry{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin:8px 0;padding:6px 0;border-block:1px solid #b7a0ce66}
+.s3-fuse-sheet p{line-height:1.5;margin:8px 0}
+.s3-fuse-picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.s3-fuse-picks .s2-pick{min-width:0;text-align:left;overflow-wrap:anywhere;line-height:1.3}
+.s3-fuse-picks .s2-pick img{flex:none;object-fit:contain}
+.s3-fuse-picks small{display:block;color:#dbcfec;font-size:.9em}
+.s3-fuse-picks button:disabled{opacity:.55}
+.s3-fuse-warning{color:#ffe0ab;font-weight:700}
+.s3-fused .bd{filter:drop-shadow(-2px 0 3px #e29cfeb8) drop-shadow(2px 0 3px #86e5ffc4) drop-shadow(0 1px 3px #ffe2a8a8)}
 
 /* Inventory tray: exactly 5 slots aligned to the tray art, overflow goes to a "+N" list */
 .s2-stage .s2-inv{grid-auto-columns:18.3%;overflow:hidden}
@@ -569,3 +578,5 @@ body.s2 #bgMenuBtn{top:max(calc(var(--vh,100dvh) * .082),env(safe-area-inset-top
   body.s2 .s2-stage{width:min(100vw,calc(var(--vh,100dvh) * .625))!important}
   body.s2 #bgMenuBtn{right:max(env(safe-area-inset-right),calc((100vw - min(100vw, var(--vh,100dvh) * .625)) / 2 + 4px))!important}
 }
+.s3-fuse-picks .s2-pick small{color:#2a1830;font-weight:700;opacity:1}
+.s3-fuse-picks .s2-pick:disabled{opacity:.45}

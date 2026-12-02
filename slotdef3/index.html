@@ -22,6 +22,7 @@ const PKUI=PK.shell({title:"슬롯 디펜스 3",icon:"🎰",color:"#c9993a",tagl
   "<b>넛지 ↓</b> · 세로줄 하나를 아래로 한 칸 밀어요. 전투 시도마다 한 번, 모래시계 코어가 있으면 두 번 쓸 수 있어요.",
   "<b>배치</b>: 내 병사 목록에서 선택한 뒤 전장의 빈 곳을 누르거나 병사를 끌어 위치를 정해요. 탱커는 앞에, 궁수·마법사는 뒤에 두세요.",
   "<b>흡수 ⚗️</b>: 병사를 선택해 다른 병사를 <b>흡수</b>시키면 레벨이 올라가고 특성을 물려받아요. LV5가 되면 <b>전직</b>(2갈래 중 선택)! 전직한 병사는 LV8까지 각성! 프리즘 기사는 LV5가 최고예요.",
+  "<b>프리즘 합성 💎</b> · 병사·흡수에서 서로 다른 클래스의 전직 LV8 병사 3명을 골라 LV5 프리즘 기사 ✨를 만들어요. 첫 병사의 위치와 최대 4개 특성을 물려받고, 재료 클래스의 훈련 효과를 평균으로 적용받아요. 합성으로 얻은 기사는 플레이어당 한 명까지 보유할 수 있어요.",
   "<b>코어와 상점</b>: 웨이브 중간에 <b>코어</b>(슬롯 규칙을 바꾸는 유물) 3장 중 하나를 고르고, <b>상점</b>에서 장비를 종류당 3개까지 보유할 수 있어요. 골드로 상점을 새로고침하거나 훈련소에서 병사의 클래스별 공격력과 체력을 높일 수 있어요.",
   "<b>협동</b>: 모두의 병사가 한 전장에서 함께 싸워요. 인원이 많을수록 적도 많아져요. 병사가 쓰러져도 다음 웨이브에 다시 돌아와요.",
   "<b>음악</b>: Kevin MacLeod (<a href='https://incompetech.com' target='_blank' rel='noopener'>incompetech.com</a>), <a href='https://creativecommons.org/licenses/by/4.0/' target='_blank' rel='noopener'>CC BY 4.0</a> · 반복 재생용으로 편집. Heroic Age, Crypto, Volatile Reaction, Night Vigil, Curse of the Scarab, Wretched Destroyer, Unholy Knight, Mystic Force, Some Amount of Evil, Hero Down, Death and Axes, Final Battle of the Dark Wizards"],
@@ -117,10 +118,11 @@ function preloadEnemies(w){
     }
   }
 }
-const uName=u=>u.cls==="pr"?E.PRISM.name:(u.evo?E.EVO[u.cls][u.evo].name:CL[u.cls].name);
+const uName=u=>u.cls==="pr"?E.PRISM.name+(u.fused?" ✨":""):(u.evo?E.EVO[u.cls][u.evo].name:CL[u.cls].name);
 
 let ctx=null, me=0, np=0, names=[], DATA={}, base=null, work=null, acts=[], committed=false, phase="wait";
 let sel=0, modal="", absorbSrc=0, nudgeMode=false, winLines=[], speed=1, shopTab="gear", dragging=false;
+let fuseIds=[];
 let queue=[], hostT=null, hostTurn=-1, timerEnd=0, tickT=null, animT=null, botT=[], autoT=null;
 let shownOver=false, started=false, result=null, announcedStage=-1, departed=new Set();
 let auto=false;
@@ -236,7 +238,7 @@ const modalOpen=()=>!!modal;
 function prepMs(){return 90000}
 function enterPrep(savedActs=[]){
   clearAuto();
-  phase="prep";acts=[];sel=0;modal="";absorbSrc=0;nudgeMode=false;winLines=[];dragging=false;
+  phase="prep";acts=[];sel=0;modal="";absorbSrc=0;fuseIds=[];nudgeMode=false;winLines=[];dragging=false;
   const session=ctx, turn=base.turn;
   committed=submitted(turn,me);
   work=E.clone(base);
@@ -276,7 +278,7 @@ function hud(S,P,battle){
 const fieldX=x=>14+Math.max(0,Math.min(1,(x-300)/5200))*72;
 const gameX=x=>Math.round(300+(Math.max(14,Math.min(86,x))-14)/72*5200);
 function fieldUnitHtml(u,mine,selId,offset=0){
-  return `<div class="s2-u ${mine?"mine":"mate"}${selId===u.id?" sel":""}" data-u="${u.id}" style="left:${fieldX(u.x)+offset}%;top:calc(var(--gy) + ${u.y*10}% + ${((u.p||0)*2)}%);z-index:${(mine?160:60)+u.y*10+(u.p||0)*2}"><div class="bd" data-k="${unitKey(u)}" style="--dl:${(u.id%7)*-.13}s">${unitImg(u)}<div class="sp"></div></div><span class="lvb">LV${u.lv}</span></div>`;
+  return `<div class="s2-u ${mine?"mine":"mate"}${selId===u.id?" sel":""}${u.fused?" s3-fused":""}" data-u="${u.id}" style="left:${fieldX(u.x)+offset}%;top:calc(var(--gy) + ${u.y*10}% + ${((u.p||0)*2)}%);z-index:${(mine?160:60)+u.y*10+(u.p||0)*2}"><div class="bd" data-k="${unitKey(u)}" style="--dl:${(u.id%7)*-.13}s">${unitImg(u)}<div class="sp"></div></div><span class="lvb">LV${u.lv}${u.fused?" ✨":""}</span></div>`;
 }
 function draw(){
   if(!base||phase!=="prep")return;
@@ -295,7 +297,7 @@ function draw(){
   <button class="s2-lever" id="s2Lever" ${dis||(!free&&P.gold<cost)?"disabled":""} aria-label="레버"></button>
   <div class="s2-btns"><button class="s2-btn gold" id="s2Absorb" ${dis||P.army.length<1?"disabled":""}><span class="t">병사·흡수</span></button><button class="s2-btn purple" id="s2Shop" ${dis?"disabled":""}><span class="t">상점${P.offer?" 🎁":""}</span></button><button class="s2-btn red" id="s2Go" ${dis?"disabled":""}><span class="t">${committed?"⏳ 대기 중":"전투 시작"}</span></button></div>
   <div class="s2-field prep" id="s2Field"><div class="s3-flag"></div><div class="s3-portal"></div>${mates}${mine}<div class="s3-field-info">${bossMessage(S.w)?`<span class="s3-prep-boss">${bossMessage(S.w)}</span>`:""}${mateInfo}${prev?`<span class="s2-last">지난 전투 · 처치 ${prev.kills} · ${prev.win?"방어 성공":"생명 -1"}</span>`:""}</div></div>
-  <div class="s3-army" aria-label="내 병사 목록">${P.army.map(u=>`<button class="s3-unit-chip${sel===u.id?" selected":""}" data-unit-chip="${u.id}" aria-pressed="${sel===u.id}" title="${esc(uName(u))} LV${u.lv}">${unitImg(u)}<span>LV${u.lv}${u.evo?" ★":""}</span></button>`).join("")||"<span>소환한 병사가 여기에 표시돼요</span>"}<button class="s3-clear" id="s3Clear" ${sel?"":"disabled"}>선택 해제</button></div><div class="s2-inv">${invSlots(P)}</div></div>${modalHtml(S,P)}`;
+  <div class="s3-army" aria-label="내 병사 목록">${P.army.map(u=>`<button class="s3-unit-chip${sel===u.id?" selected":""}" data-unit-chip="${u.id}" aria-pressed="${sel===u.id}" title="${esc(uName(u))} LV${u.lv}">${unitImg(u)}<span>LV${u.lv}${u.fused?" ✨":u.evo?" ★":""}</span></button>`).join("")||"<span>소환한 병사가 여기에 표시돼요</span>"}<button class="s3-clear" id="s3Clear" ${sel?"":"disabled"}>선택 해제</button></div><div class="s2-inv">${invSlots(P)}</div></div>${modalHtml(S,P)}`;
   PKUI.msg(committed?"모두 준비되면 전투가 시작돼요":bossMessage(S.w)||"🎰 스핀으로 병사를 모으고, 전장에서 위치를 정해요");
   bind();timerTick();useSheets(app);syncAuto();
 }
@@ -307,8 +309,38 @@ function invSlots(P){
   if(all.length<=5)return Array.from({length:5},(_,k)=>all[k]?cell(all[k]):`<div class="s2-slot empty"></div>`).join("");
   return all.slice(0,4).map(cell).join("")+`<button class="s2-slot more" data-inv="1" title="전체 보기">+${all.length-4}</button>`;
 }
+const unitStats=u=>`<div class="s2-stats"><span>❤️ ${u.hp}</span><span>⚔️ ${u.atk}</span><span>🛡️ ${u.def}</span><span>⏱️ ${u.spd}</span></div>`;
+const fusionTraining=(P,u)=>`재료 클래스 평균 훈련 · 공격력·체력 +${Number((E.trainingMultiplier(P,u)-100).toFixed(1))}%`;
+function fusionHtml(S,P){
+  const candidates=E.fusionCandidates(P),selected=fuseIds.map(id=>candidates.find(u=>u.id===id));
+  const ready=selected.length===3&&selected.every(Boolean);
+  let preview=false;
+  let content="";
+  if(modal==="fuseConfirm"&&ready){
+    const copy=E.clone(S),r=E.act(copy,me,{t:"fuse",ids:fuseIds});
+    if(!r.err){
+      preview=true;
+      const unit=copy.P[me].army.find(u=>u.id===r.id),stats=E.buildUnits(copy).find(u=>u.id===r.id);
+      content=`<div class="s2-un"><div class="pt">${unitImg(unit)}</div><div><b>${uName(unit)} LV${unit.lv}</b>${unitStats(stats)}</div></div>
+        <p>기본 특성 · ${TNAME.splash}<br>계승 특성 · ${unit.tr.map(t=>TNAME[t]).join(" · ")||"없음"}<br>${fusionTraining(P,unit)}</p>
+        <p>재료 · ${selected.map(u=>uName(u)).join(" · ")}<br>${uName(selected[0])}의 위치에 배치돼요.</p>
+        <p class="s3-fuse-warning">재료 병사 3명이 사라지고 병사 칸 2개가 비어요. 합성은 되돌릴 수 없어요.</p>`;
+    }
+  }
+  if(!content){
+    const picks=candidates.map(u=>{
+      const order=fuseIds.indexOf(u.id),on=order>=0;
+      const disabled=!on&&(fuseIds.length>=3||selected.some(v=>v?.cls===u.cls));
+      return `<button class="s2-pick${on?" on":""}" data-fuse-unit="${u.id}" aria-pressed="${on}" ${disabled?"disabled":""}>${unitImg(u,"spr")}<span>${order===0?"위치 · ":on?order+1+" · ":""}${uName(u)}<small>${CL[u.cls].name} · LV${u.lv}</small></span></button>`;
+    }).join("");
+    content=`<p>서로 다른 클래스에서 한 명씩 골라요. 첫 병사의 위치와 선택 순서에 따른 특성을 물려받아요.</p><div class="s3-fuse-picks">${picks}</div>`;
+  }
+  return `<div class="s2-modal" role="dialog" aria-modal="true" aria-labelledby="s3FuseTitle"><div class="s2-sheet s3-fuse-sheet"><h3 id="s3FuseTitle">${preview?"💎 합성 결과":"💎 재료 선택"} <span>${preview?"":fuseIds.length+"/3"}</span></h3>
+    ${content}<div class="s2-row2"><button class="s2-btn dark sm" id="s3FuseBack">뒤로</button><button class="s2-btn gold sm" id="${preview?"s3FuseDo":"s3FusePreview"}" ${ready?"":"disabled"}>${preview?"합성 확정":"결과 미리보기"}</button></div></div></div>`;
+}
 function modalHtml(S,P){
   if(!modal||phase!=="prep")return "";
+  if(modal==="fuse"||modal==="fuseConfirm")return fusionHtml(S,P);
   if(modal==="inv"){
     const items=invList(P);
     return `<div class="s2-modal"><div class="s2-sheet"><h3>🎒 보유 코어·장비 <span class="dim">${items.length}종</span></h3><div class="s3-invlist">${items.map(x=>`<div class="s3-invrow">${imgTag(x.i,"✨")}<div><b>${esc(x.n)}</b><span>${esc(x.d)}</span></div></div>`).join("")}</div><div class="s2-row2"><button class="s2-btn dark sm" data-close="1">닫기</button><span></span></div></div></div>`;
@@ -336,15 +368,20 @@ function modalHtml(S,P){
   if(modal==="unit"){
     const u=P.army.find(x=>x.id===sel);if(!u)return "";
     const base0=u.cls==="pr"?E.PRISM:CL[u.cls],ev=u.evo?E.EVO[u.cls][u.evo]:null,m=E.lvMul(u.lv);
-    const hp=Math.round(base0.hp*m/100*(ev?ev.hp:100)/100),atk=Math.round(base0.atk*m/100*(ev?ev.atk:100)/100);
+    const stats=u.fused?E.buildUnits(S).find(v=>v.id===u.id):{
+      hp:Math.round(base0.hp*m/100*(ev?ev.hp:100)/100),atk:Math.round(base0.atk*m/100*(ev?ev.atk:100)/100),def:base0.def,spd:base0.spd
+    };
     const trs=[ (u.cls==="pr"?E.PRISM:CL[u.cls]).trait ].concat(u.tr||[],ev?ev.tr:[]);
     const slots=Array.from({length:E.maxLvOf(u)-1},(_,i)=>i<u.lv-1?(u.tr[i]?`<div class="s2-tr" title="${esc(E.TRAITS[u.tr[i]])}">${imgTag(`img/trait/${TIMG[u.tr[i]]}.webp`,"")}<br>${TNAME[u.tr[i]]}</div>`:`<div class="s2-tr dim">빈 슬롯</div>`):`<div class="s2-tr lock">🔒</div>`).join("");
     const others=P.army.filter(x=>x.id!==u.id);
     const picks=u.lv>=E.maxLvOf(u)?`<div class="dim">최대 레벨이에요</div>`:others.map(o=>`<button class="s2-pick${absorbSrc===o.id?" on":""}" data-src="${o.id}">${unitImg(o,"spr")}${uName(o)} LV${o.lv}</button>`).join("")||`<div class="dim">흡수할 다른 병사가 없어요</div>`;
     const src=others.find(o=>o.id===absorbSrc),gain=src?Math.min(src.lv,E.maxLvOf(u)-u.lv):0;
+    const distinct=new Set(E.fusionCandidates(P).map(v=>v.cls)).size,fusionFull=E.fusionLimitReached(P);
     const evoCards=u.lv>=E.maxLvOf(u)&&!u.evo&&u.cls!=="pr"?`<div class="s2-cards" style="grid-template-columns:1fr 1fr;margin:8px 0">${["a","b"].map(v=>{const e=E.EVO[u.cls][v];return `<button class="s2-card" data-evo="${v}">${unitImg({cls:u.cls,evo:v},"spr")}<b>${e.name}</b><span>${e.tr.length?e.tr.map(t=>TNAME[t]).join("·"):"원거리"} · 공격 ${e.atk}% · 체력 ${e.hp}%</span></button>`}).join("")}</div>`:"";
     return `<div class="s2-modal"><div class="s2-sheet"><h3>${uName(u)} <span>LV.${u.lv}</span></h3>
-     <div class="s2-un"><div class="pt">${unitImg(u)}</div><div><div class="s2-xp"><b style="width:${u.lv/E.maxLvOf(u)*100}%"></b></div><div class="s2-stats"><span>❤️ ${hp}</span><span>⚔️ ${atk}</span><span>🛡️ ${base0.def}</span><span>⏱️ ${base0.spd}</span></div></div></div>
+     <div class="s2-un"><div class="pt">${unitImg(u)}</div><div><div class="s2-xp"><b style="width:${u.lv/E.maxLvOf(u)*100}%"></b></div>${unitStats(stats)}</div></div>
+     ${u.fused?`<div class="dim">${fusionTraining(P,u)}</div>`:""}
+     <div class="s3-fuse-entry"><div class="dim">${fusionFull?"합성 기사 보유 한도 1/1":"서로 다른 클래스의 전직 LV8 병사 3명"}</div><button class="s2-btn gold sm" id="s3FuseOpen" ${!fusionFull&&distinct>=3?"":"disabled"}>💎 프리즘 합성 ${Math.min(distinct,3)}/3</button></div>
      <div class="dim">기본·전직 특성: ${trs.filter((_,i)=>i===0||i>u.tr.length).map(t=>TNAME[t]).join("·")}<br>계승 특성 슬롯 (레벨마다 한 칸 열려요)</div><div class="s2-trs">${slots}</div>${evoCards}
      <div class="dim">${u.lv>=E.maxLvOf(u)?"":"다른 병사를 골라 이 병사에게 흡수시켜요"}</div><div class="s2-picks">${picks}</div>
      ${src?`<div class="dim" style="margin:4px 0">${uName(src)}를 흡수하면 LV ${u.lv} → <b>${u.lv+gain}</b>, 특성을 물려받아요</div>`:""}
@@ -397,6 +434,19 @@ function bind(){
   app.querySelectorAll("[data-buy]").forEach(b=>b.onclick=()=>{if(send({t:"buy",i:+b.dataset.buy})){snd("coin");draw()}});
   app.querySelectorAll("[data-src]").forEach(b=>b.onclick=()=>{absorbSrc=absorbSrc===+b.dataset.src?0:+b.dataset.src;snd("tap");draw()});
   const dob=q("#s2Do");if(dob)dob.onclick=()=>{if(send({t:"absorb",a:absorbSrc,b:sel})){snd("merge");try{FX.banner("⚗️ 흡수! 레벨 업","#9be86a")}catch(e){}absorbSrc=0;draw()}};
+  const fuseOpen=q("#s3FuseOpen");if(fuseOpen)fuseOpen.onclick=()=>{fuseIds=[];modal="fuse";snd("tap");draw()};
+  app.querySelectorAll("[data-fuse-unit]").forEach(b=>b.onclick=()=>{
+    const id=+b.dataset.fuseUnit;
+    fuseIds=fuseIds.includes(id)?fuseIds.filter(x=>x!==id):[...fuseIds,id];
+    snd("tap");draw();
+  });
+  const fuseBack=q("#s3FuseBack");if(fuseBack)fuseBack.onclick=()=>{modal=modal==="fuseConfirm"?"fuse":"unit";draw()};
+  const fusePreview=q("#s3FusePreview");if(fusePreview)fusePreview.onclick=()=>{modal="fuseConfirm";draw()};
+  const fuseDo=q("#s3FuseDo");if(fuseDo)fuseDo.onclick=()=>{
+    const r=send({t:"fuse",ids:fuseIds});if(!r)return;
+    sel=r.id;modal="";fuseIds=[];absorbSrc=0;draw();
+    snd("relic",1);try{FX.banner("💎 프리즘 합성!","#b7d9ff");FX.confetti()}catch(e){}
+  };
   app.querySelectorAll("[data-evo]").forEach(b=>b.onclick=()=>{if(send({t:"evo",id:sel,v:b.dataset.evo})){snd("relic");try{FX.banner("✨ 전직!","#ffd24d")}catch(e){}draw()}});
   bindField();
 }
@@ -439,7 +489,7 @@ function playNext(){
   app.innerHTML=`<div class="s2-wrap battle-layout">${hud(SA,SA.P[me],true)}<div class="col1"><div class="s2-field battle" id="s2Field"><div class="s2-prog"><b id="s2Prog"></b></div><div class="s3-flag"></div><div class="s3-portal"></div><div class="s2-ban">${ban}</div></div>
    <div class="s2-row2"><button class="s2-btn dark sm" id="s2Spd">⏩ x${speed}</button><button class="s2-btn dark sm" id="s2Skip">⏭ 건너뛰기</button></div></div></div>`;
   const field=app.querySelector("#s2Field"),ue={},ee={},U={};activeBattleField=field;
-  res.units.forEach(u=>{U[u.id]=u;const d=document.createElement("div");d.className="s2-u "+(u.p===me?"mine":"mate");d.style.left=(u.x/100)+"%";d.style.top=`calc(var(--gy) + ${u.y*10}% + ${(u.p*2)}%)`;d.style.zIndex=68+u.y*10+u.p*2;d._x=u.x;d.innerHTML=`<div class="bd" data-k="${unitKey(u)}" style="--dl:${(u.id%7)*-.13}s">${unitImg(u)}<div class="sp"></div></div><i class="hp"><b></b></i>`;field.appendChild(d);ue[u.id]=d});useSheets(field);
+  res.units.forEach(u=>{U[u.id]=u;const d=document.createElement("div");d.className="s2-u "+(u.p===me?"mine":"mate")+(u.fused?" s3-fused":"");d.style.left=(u.x/100)+"%";d.style.top=`calc(var(--gy) + ${u.y*10}% + ${(u.p*2)}%)`;d.style.zIndex=68+u.y*10+u.p*2;d._x=u.x;d.innerHTML=`<div class="bd" data-k="${unitKey(u)}" style="--dl:${(u.id%7)*-.13}s">${unitImg(u)}<div class="sp"></div></div><i class="hp"><b></b></i>`;field.appendChild(d);ue[u.id]=d});useSheets(field);
   let f=0;const total=fr.length;snd("wave_start",1);if(q.w%5===4)battleDelay(field,()=>snd("boss_roar",1),600);
   const finish=()=>{clearInterval(animT);animT=null;clearBattleFx();afterBattle(q,res,S0)};
   if(queue.length>0||!total){animT=setTimeout(finish,50);return}

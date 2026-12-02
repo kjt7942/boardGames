@@ -26,7 +26,7 @@ const ITEM_VALUE = {
 const EVO_CHOICE = { sw: "b", bw: "b", sh: "a", st: "a", sp: "b", hs: "a" };
 const CLASS_VALUE = { sw: 5, bw: 6, sh: 5, st: 9, sp: 7, hs: 6, pr: 6 };
 
-function strongPlan(S, p) {
+function strongPlan(S, p, { fuse = true } = {}) {
   const T = E.clone(S), P = T.P[p], actions = [];
   function doit(action) {
     const result = E.act(T, p, action);
@@ -98,6 +98,8 @@ function strongPlan(S, p) {
     if (best) { doit(best); absorb(); }
   }
   absorb();
+  const fusion = fuse && E.botFusionAction(S, p, P);
+  if (fusion) doit(fusion);
   if (S.w >= 3) buyGear(S.w < 8 ? 8 : 3, S.w < 8 ? 0 : 40);
   if (S.w >= 8) {
     for (let i = 0; i < 12; i++) {
@@ -105,7 +107,11 @@ function strongPlan(S, p) {
       for (const cls of E.CLS) {
         const cost = E.trainCost(P, cls);
         if (P.train[cls] >= E.TRAIN_MAX || P.gold < cost) continue;
-        const benefit = P.army.reduce((sum, u) => sum + (u.cls === cls ? E.lvMul(u.lv) * CLASS_VALUE[cls] : 0), 0);
+        const benefit = P.army.reduce((sum, u) => {
+          if (u.cls === cls) return sum + E.lvMul(u.lv) * CLASS_VALUE[cls];
+          if (u.fused?.includes(cls)) return sum + E.lvMul(u.lv) * CLASS_VALUE.pr / u.fused.length;
+          return sum;
+        }, 0);
         if (benefit / cost > value) { value = benefit / cost; best = cls; }
       }
       if (!best) break;
@@ -115,7 +121,7 @@ function strongPlan(S, p) {
   return actions;
 }
 
-const PLANS = { weak: weakPlan, basic: E.botPlan, strong: strongPlan };
+const PLANS = { weak: weakPlan, basic: (S, p) => E.botPlan(S, p), strong: strongPlan };
 const parseList = (value, allowed) => {
   const list = [...new Set(value.split(","))];
   if (list.some(x => !allowed.includes(x))) throw new Error("잘못된 옵션 값 " + value);
@@ -123,7 +129,7 @@ const parseList = (value, allowed) => {
 };
 
 function options(argv) {
-  const o = { seeds: 30, start: 1, np: [1, 2, 4], bots: Object.keys(PLANS), summary: false, verify: true };
+  const o = { seeds: 30, start: 1, np: [1, 2, 4], bots: Object.keys(PLANS), summary: false, verify: true, fuse: true };
   for (let i = 0; i < argv.length; i++) {
     switch (argv[i]) {
       case "--seeds": o.seeds = Number(argv[++i]); break;
@@ -132,8 +138,9 @@ function options(argv) {
       case "--bots": o.bots = parseList(argv[++i], Object.keys(PLANS)); break;
       case "--summary": o.summary = true; break;
       case "--no-verify": o.verify = false; break;
+      case "--no-fuse": o.fuse = false; break;
       case "--help":
-        console.log("node slotdef3/tools/sim.js [--seeds 30] [--start 1] [--np 1,2,4] [--bots weak,basic,strong] [--summary] [--no-verify]");
+        console.log("node slotdef3/tools/sim.js [--seeds 30] [--start 1] [--np 1,2,4] [--bots weak,basic,strong] [--summary] [--no-verify] [--no-fuse]");
         return null;
       default: throw new Error("알 수 없는 옵션 " + argv[i]);
     }
@@ -143,11 +150,12 @@ function options(argv) {
   return o;
 }
 
-function play(np, seed, plan, stats, captures) {
+function play(np, seed, plan, stats, opts, captures) {
   const S = E.setup(np, seed), log = [];
-  let reached = 0;
+  let reached = 0, firstFusion = 0;
   while (!S.over && !S.cleared) {
-    const w = S.w, retry = S.tries > 0, actions = S.P.map((_, p) => plan(S, p));
+    const w = S.w, retry = S.tries > 0, actions = S.P.map((_, p) => plan(S, p, opts));
+    if (!firstFusion && actions.some(as => as.some(a => a.t === "fuse"))) firstFusion = w + 1;
     if (captures) log.push(actions);
     const lives = S.lives, start = performance.now();
     const result = E.resolve(S, actions);
@@ -162,6 +170,7 @@ function play(np, seed, plan, stats, captures) {
     reached = w + 1;
   }
   stats.reached.push(reached);
+  if (firstFusion) stats.firstFusions.push([seed, firstFusion]);
   stats.cleared += S.cleared;
   if (captures) return { S, log };
 }
@@ -214,17 +223,42 @@ function checkStages() {
     const bosses = spec.g.map(([id]) => E.ENEMIES[id]).filter(e => e.leak === 99);
     assert.equal(bosses.length, Number(Boolean(suffix)));
     if (suffix && stage.n >= 3) assert.equal(bosses[0].id, "x" + stage.n + suffix);
-    if (stage.n >= 3 && slot === 0) {
-      const expected = ["x" + stage.n + "a", "x" + stage.n + "b"];
-      assert.deepEqual(spec.g.map(([id]) => id), expected);
+    if (stage.n >= 3 && !suffix) {
+      const native = ["x" + stage.n + "a", "x" + stage.n + "b"];
+      const groups = spec.g.map(([id]) => id);
+      assert.deepEqual(groups.slice(0, 2), native);
+      assert.ok(groups.length >= 3);
+      assert.equal(new Set(groups).size, groups.length);
+      assert.ok(spec.g[0][1] + spec.g[1][1] > spec.g.slice(2).reduce((total, [, n]) => total + n, 0));
+      for (const id of groups.slice(2)) {
+        const enemy = E.ENEMIES[id], art = enemy.art || id;
+        assert.ok(E.WAVES.slice(0, stage.from).some(spec => spec.g.some(([id]) => id === art)));
+        if (enemy.elite) {
+          const boss = E.ENEMIES[enemy.art];
+          assert.equal(boss.leak, 99);
+          assert.equal(enemy.leak, 2);
+          assert.ok(enemy.hp < boss.hp && enemy.atk < boss.atk);
+          assert.equal(enemy.ability, undefined);
+        }
+      }
     }
     for (const np of [1, 2, 3, 4]) {
       for (const seed of [0, 1, 0xffffffff]) {
         const wave = E.waveFor({ w, np, seed });
         assert.ok(wave.length > 0 && wave.length <= 54, JSON.stringify({ w: w + 1, np, seed }));
         assert.ok(wave.every(enemy => E.ENEMIES[enemy.id]));
+        const elites = wave.filter(enemy => E.ENEMIES[enemy.id].elite).length;
+        assert.ok(elites <= 2);
+        assert.equal(elites > 0, stage.n >= 3 && !suffix && slot >= 2);
+        if (suffix) assert.equal(wave.at(-1).id, bosses[0].id);
+        if (w < 20) assert.deepEqual(wave, E.waveFor({ w, np, seed }, true));
       }
     }
+  }
+  for (const { n, from, to } of E.STAGES.slice(2)) {
+    const waves = E.WAVES.slice(from, to + 1).filter(spec => spec.t === "n");
+    const variants = new Set(waves.flatMap(spec => spec.g.map(([id]) => id)));
+    assert.ok(variants.size >= 6 && variants.size <= 8, JSON.stringify({ n, variants: [...variants] }));
   }
   const abilities = new Set();
   for (const enemy of Object.values(E.ENEMIES)) {
@@ -314,6 +348,99 @@ function checkRangeAndSupport() {
   assert.deepEqual([timeout.win, timeout.leaks, timeout.timedOut, S.w, S.lives], [false, 0, true, 9, S.maxLives - 1]);
 }
 
+function checkFusion() {
+  const S = E.setup(2, 3), [P, mate] = S.P;
+  const add = (p, cls, evo = "a", lv = E.AWAKEN_MAX) => {
+    const { id } = E.addUnit(S, p, cls, cls === "pr");
+    return Object.assign(S.P[p].army.find(u => u.id === id), { evo, lv });
+  };
+  P.army = [];
+  const sh = add(0, "sh"), st = add(0, "st", "b"), sw = add(0, "sw", "b");
+  const otherSh = add(0, "sh", "b"), noEvo = add(0, "sp", ""), lowerLv = add(0, "bw", "a", 7);
+  const prism = add(0, "pr", "", E.MAXLV), foreign = add(1, "hs");
+  sh.tr = ["swift", "splash"];
+  Object.assign(sh, { x: 1870, y: 2 });
+  Object.assign(P.train, { sh: 12, st: 18, sw: 30 });
+  const ids = [sh.id, st.id, sw.id];
+  const action = { t: "fuse", ids };
+  const snapshot = E.clone(S);
+
+  for (const rejected of [null, ids.slice(1), [...ids, otherSh.id], [sh.id, , st.id],
+    [sh.id, st.id, st.id], [sh.id, st.id, otherSh.id], [sh.id, st.id, foreign.id],
+    [sh.id, st.id, noEvo.id], [sh.id, st.id, lowerLv.id], [sh.id, st.id, prism.id], [sh.id, st.id, 999]]) {
+    assert.deepEqual(E.act(S, 0, { t: "fuse", ids: rejected }), { err: "fuse" });
+    assert.deepEqual(S, snapshot);
+  }
+  assert.equal(E.botFusionAction(S, 0, P), null);
+  const ready = E.clone(S);
+  E.addUnit(ready, 0, "sw");
+  assert.deepEqual(E.botFusionAction(ready, 0, ready.P[0]), action);
+  assert.equal(E.botPlan(ready, 0).some(a => a.t === "fuse"), false);
+  assert.equal(strongPlan(ready, 0).some(a => a.t === "fuse"), true);
+  assert.equal(strongPlan(ready, 0, { fuse: false }).some(a => a.t === "fuse"), false);
+  const party = E.clone(ready), ally = party.P[1];
+  ally.army = [];
+  ally.train = { ...party.P[0].train };
+  for (const unit of party.P[0].army) {
+    const { id } = E.addUnit(party, 1, unit.cls, unit.cls === "pr");
+    Object.assign(ally.army.at(-1), unit, { id });
+  }
+  assert.equal(E.botFusionAction(party, 1, ally), null);
+  assert.ok(E.act(party, 0, action).id);
+  assert.equal(E.botFusionAction(party, 1, ally), null);
+  assert.ok(E.act(party, 1, { t: "fuse", ids: ally.army.slice(0, 3).map(u => u.id) }).id);
+  ready.P[0].train.sh = 0;
+  assert.equal(E.botFusionAction(ready, 0, ready.P[0]), null);
+
+  const roster = E.buildUnits(S);
+  const { id } = E.act(S, 0, action);
+  const knight = P.army.find(u => u.id === id);
+  assert.deepEqual([P.army.length, knight.lv, knight.x, knight.y, E.maxLvOf(knight)], [5, 5, 1870, 2, 5]);
+  assert.deepEqual(knight.fused, ["sh", "st", "sw"]);
+  assert.deepEqual(knight.tr, ["guard", "swift", "aura", "heal"]);
+  const stats = E.buildUnits(S).find(u => u.id === id);
+  assert.deepEqual([E.trainingMultiplier(P, knight), stats.atk, stats.hp], [180, 132, 3772]);
+  const materials = roster.filter(u => ids.includes(u.id));
+  assert.ok(stats.hp > Math.max(...materials.map(u => u.hp)));
+  assert.ok(stats.hp < materials.reduce((hp, u) => hp + u.hp, 0));
+  assert.equal(E.trainingMultiplier(P, prism), 100);
+  const order = [sw.id, st.id, sh.id];
+  const reverse = E.clone(snapshot), reverseResult = E.act(reverse, 0, { t: "fuse", ids: order });
+  assert.deepEqual(reverse.P[0].army.find(u => u.id === reverseResult.id).tr, ["crit", "swift", "heal", "guard"]);
+
+  const replay = JSON.parse(JSON.stringify({ state: snapshot, actions: [[action], [{ t: "move", id: foreign.id, x: 1300, y: 1 }]] }));
+  const after = E.clone(snapshot);
+  assert.deepEqual(E.resolve(replay.state, replay.actions, { frames: true }), E.resolve(after, replay.actions, { frames: true }));
+  assert.deepEqual(replay.state, after);
+  assert.deepEqual(E.buildUnits(E.clone(S)), E.buildUnits(S));
+  P.train.sh += 3;
+  assert.equal(E.trainingMultiplier(P, knight), 184);
+
+  // 재료는 각 좌석의 카운터로 생성되므로 다른 좌석이 먼저 소환해도 합성 ID가 같다.
+  const seatCheck = E.clone(snapshot);
+  E.addUnit(seatCheck, 1, "sp");
+  assert.equal(E.act(seatCheck, 0, action).id, id);
+  assert.ok(mate.army.some(u => u.id === foreign.id));
+
+  const recruit = add(0, "sp"), rider = add(0, "hs");
+  const secondFusion = { t: "fuse", ids: [otherSh.id, recruit.id, rider.id] };
+  const capped = E.clone(S);
+  assert.deepEqual(E.act(S, 0, secondFusion), { err: "fusionCap" });
+  assert.deepEqual(S, capped);
+  assert.equal(E.fusionLimitReached(mate), false);
+  const jackpot = add(0, "pr", "", 1);
+  assert.equal(E.act(S, 0, { t: "absorb", a: jackpot.id, b: lowerLv.id }).gain, 1);
+  assert.ok(lowerLv.tr.includes("splash"));
+  const secondJackpot = add(0, "pr", "", 1);
+  while (P.army.length < E.capOf(P)) add(0, "st", "", 1);
+  assert.equal(E.addUnit(S, 0, "pr", true).auto, secondJackpot.id);
+  assert.equal(secondJackpot.lv, 2);
+  assert.equal(knight.lv, E.MAXLV);
+  assert.equal(E.act(S, 0, { t: "absorb", a: knight.id, b: secondJackpot.id }).ok, 1);
+  assert.ok(E.act(S, 0, secondFusion).id);
+  assert.equal(P.army.filter(u => u.fused).length, 1);
+}
+
 function main() {
   const opts = options(process.argv.slice(2));
   if (!opts) return;
@@ -322,16 +449,17 @@ function main() {
     checkStagger();
     checkRetries();
     checkRangeAndSupport();
+    checkFusion();
   }
   const summaries = [], details = [], replay = new Map();
   for (const [bot, plan] of Object.entries(PLANS)) {
     if (!opts.bots.includes(bot)) continue;
     for (const np of opts.np) {
       const stats = { waves: Array.from({ length: E.WAVES_N }, () => ({ entered: 0, wins: 0, retries: 0, loss: 0, timedOut: 0 })),
-        times: [], reached: [], cleared: 0, maxEnemies: 0 };
+        times: [], reached: [], firstFusions: [], cleared: 0, maxEnemies: 0 };
       let best;
       for (let seed = opts.start; seed < opts.start + opts.seeds; seed++) {
-        const capture = play(np, seed, plan, stats, opts.verify && bot === opts.bots.at(-1));
+        const capture = play(np, seed, plan, stats, opts, opts.verify && bot === opts.bots.at(-1));
         if (capture && (!best || capture.S.w > best.S.w ||
           (capture.S.w === best.S.w && capture.S.turn > best.S.turn))) best = capture;
       }
@@ -340,9 +468,11 @@ function main() {
       const defeated = type => waves.reduce((sum, row, w) =>
         sum + (E.waveSpec(w).t === type ? row.entered - row.wins : 0), 0);
       summaries.push({ 봇: bot, np, 클리어: `${stats.cleared}/${opts.seeds}`,
+        합성_판수: stats.firstFusions.length,
         도달_최소: Math.min(...reached), 도달_P50: quantile(reached, 0.5), 도달_P90: quantile(reached, 0.9),
         도달_최대: Math.max(...reached), 재도전: waves.reduce((sum, w) => sum + w.retries, 0), 보스_패배: defeated("j") + defeated("b"), 일반_패배: defeated("n"), 적_최대: stats.maxEnemies, 타임아웃: waves.reduce((sum, w) => sum + w.timedOut, 0),
         처리_P95_ms: quantile(times, 0.95).toFixed(2), 처리_최대_ms: times.reduce((a, b) => Math.max(a, b), 0).toFixed(2) });
+      if (stats.firstFusions.length) console.log(`${bot}, np=${np} 첫 합성 (시드:웨이브) ${stats.firstFusions.map(pair => pair.join(":")).join(", ")}`);
       if (!opts.summary) {
         const distribution = Object.fromEntries([...new Set(reached)].sort((a, b) => a - b).map(w => [w, reached.filter(x => x === w).length]));
         console.log(`\n${bot}, np=${np} — 마지막으로 진입한 웨이브별 횟수 ${JSON.stringify(distribution)}`);
