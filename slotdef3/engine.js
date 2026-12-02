@@ -129,7 +129,19 @@
     x10m: E_("x10m", "몰락한 대천사", 12200, 124, 16, 10, 1350, 23, 99, "regen"),
     x10k: E_("x10k", "공허의 왕", 15200, 440, 17, 7, 2680, 22, 99, "volley")
   };
-  const WAVES = [
+  // 정예는 원본 보스의 그림과 사거리를 공유한다. 정예의 체력은 일반 적 예산으로 계산한다.
+  const ELITES = {
+    j1: [1050, 34], b1: [1250, 38], j2: [1150, 42], b2: [1400, 44],
+    x3m: [1200, 43], x3k: [1300, 46], x4m: [1200, 46], x4k: [1350, 47],
+    x5m: [1350, 50], x5k: [1300, 51], x6m: [1400, 51], x6k: [1450, 57],
+    x7m: [1250, 51], x7k: [1400, 61], x8m: [1450, 62], x8k: [1400, 56],
+    x9m: [1350, 58], x9k: [1450, 60]
+  };
+  for (const [art, [hp, atk]] of Object.entries(ELITES)) {
+    const { name, def, spd, rng, mv } = ENEMIES[art], id = art + "v";
+    ENEMIES[id] = { ...E_(id, name + " (정예)", hp, atk, Math.floor(def / 2), spd + 2, rng, mv + 6, 2), art, elite: true };
+  }
+  const LEGACY_WAVES = [
     { t: "n", g: [["e1", 4]] }, { t: "n", g: [["e1", 5], ["e2", 2]] }, { t: "n", g: [["e3", 6], ["e1", 6]] },
     { t: "n", g: [["e4", 8], ["e2", 4]] }, { t: "j", g: [["e1", 8], ["e5", 2], ["j1", 1]] },
     { t: "n", g: [["e5", 4], ["e2", 6], ["e6", 4]] }, { t: "n", g: [["e6", 8], ["e7", 3], ["e4", 6]] },
@@ -146,18 +158,18 @@
     { t: "n", g: [["d4", 5], ["d1", 13], ["d2", 8]] },
     { t: "b", g: [["d3", 8], ["d5", 6], ["d4", 3], ["b2", 1]] }
   ];
-  // 각 전장의 기존 적 지원군. 전장 첫 웨이브에는 신규 적만 등장한다.
-  const SUPPORT = [
+  // 업데이트 전에 저장한 행동 로그를 재생할 때 사용하는 편성.
+  const LEGACY_SUPPORT = [
     ["e3", "e7"], ["d1", "e6"], ["e4", "d3"], ["d1", "e5"],
     ["e7", "d2"], ["e6", "d5"], ["d1", "d4"], ["e4", "d5"]
   ];
   for (let n = 3; n <= STAGES.length; n++) {
     const a = "x" + n + "a", b = "x" + n + "b", m = "x" + n + "m", k = "x" + n + "k";
-    const [fast, heavy] = SUPPORT[n - 3];
+    const [fast, heavy] = LEGACY_SUPPORT[n - 3];
     // 두꺼비와 임프의 전장에서는 초반에 전열 적을 먼저 늘린다.
     const rangedOpening = n === 6 || n === 9;
     const fourthA = n === 9 ? 10 : n === 6 ? 14 : 19;
-    WAVES.push(
+    LEGACY_WAVES.push(
       { t: "n", g: [[a, 14], [b, 7]] },
       { t: "n", g: [[a, rangedOpening ? 11 : 17], [b, rangedOpening ? 12 : 6], [fast, 4]] },
       { t: "n", g: [[a, 12], [b, 10], [heavy, 4]] },
@@ -170,7 +182,42 @@
       { t: "b", g: [[a, 14], [b, 9], [k, 1]] }
     );
   }
+  // 각 전장의 돌격·원거리·전열·지원군과 정예 편성. 정예는 전장 중반부터 합류한다.
+  const REINFORCEMENTS = [
+    [["e3", "e7", "d3", "e6"], ["j1v", "b1v"]],
+    [["d1", "d5", "x3b", "e6"], ["j2v", "b2v"]],
+    [["e4", "x4b", "d3", "x3a"], ["x3mv", "x3kv"]],
+    [["d1", "e7", "e5", "x5b"], ["x4mv", "x4kv"]],
+    [["x4a", "x6a", "d2", "x5a"], ["x5mv", "x5kv"]],
+    [["x7a", "d5", "x3b", "e6"], ["x6mv", "x6kv"]],
+    [["x7a", "x7b", "d4", "x4b"], ["x7mv", "x7kv"]],
+    [["x9b", "x8b", "x9b", "x8b"], ["x8mv", "x8kv", "x9mv", "x9kv"]]
+  ];
+  const WAVES = LEGACY_WAVES.map((spec, w) => {
+    if (w < 20 || spec.t !== "n") return spec;
+    const [[fast, ranged, front, support], [eliteA, eliteB, eliteC = eliteA, eliteD = eliteB]] =
+      REINFORCEMENTS[Math.floor(w / 10) - 2];
+    const additions = [
+      [[fast, 2], [ranged, 2]],
+      [[front, 3], [support, 2]],
+      [[ranged, 3], [eliteA, 1]],
+      [[fast, 4], [front, 2], [eliteA, 1]],
+      [],
+      [[support, 4], [ranged, 3], [eliteB, 1]],
+      [[fast, 5], [front, 2], [eliteC, 1]],
+      [[front, 4], [ranged, 3], [eliteB, 1], [eliteC, 1]],
+      [[fast, 4], [support, 5], [eliteC, 1], [eliteD, 1]]
+    ][w % 10];
+    const reinforcements = new Map();
+    for (const [id, count] of additions) reinforcements.set(id, (reinforcements.get(id) || 0) + count);
+    const [[a, countA], [b, countB]] = spec.g;
+    const total = spec.g.reduce((sum, [, count]) => sum + count, 0);
+    const native = total - additions.reduce((sum, [, count]) => sum + count, 0);
+    const aCount = Math.round(native * countA / (countA + countB));
+    return { t: spec.t, g: [[a, aCount], [b, native - aCount], ...reinforcements] };
+  });
   function waveSpec(w) { return stageOf(w) ? WAVES[w] : undefined; }
+  const summonKind = w => w < 80 ? "e6" : "x9a";
   const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
 
   function mix(a) { a = Math.imul(a ^ (a >>> 16), 0x85ebca6b); a = Math.imul(a ^ (a >>> 13), 0xc2b2ae35); return (a ^ (a >>> 16)) >>> 0; }
@@ -360,8 +407,8 @@
   }
 
   // ───────── 전투 ─────────
-  function waveFor(S) {
-    const wv = waveSpec(S.w);
+  function waveFor(S, legacyWaves = false) {
+    const wv = stageOf(S.w) && (legacyWaves ? LEGACY_WAVES : WAVES)[S.w];
     if (!wv) return [];
     const w = S.w, allies = S.np - 1;
     const opening = w % 10;
@@ -370,17 +417,20 @@
     const stageBossBonus = wv.t === "b" ? 9000 + 730 * Math.max(0, 24 - Math.abs(w - 64)) : 0;
     const bossBudget = w < 20 ? EARLY_BOSS_HP[Math.floor(w / 5)] : 22000 + 780 * (w - 20) + stageBossBonus;
     const count = wv.g.reduce((sum, [id, n]) => sum + (ENEMIES[id].leak === 99 ? 0 : n), 0);
-    const slots = Math.min(MAX_NORMAL_ENEMIES, Math.round(count * (100 + 55 * allies) / 100));
+    const eliteCount = wv.g.reduce((sum, [id, n]) => sum + (ENEMIES[id].elite ? n : 0), 0);
+    const slots = Math.min(MAX_NORMAL_ENEMIES, Math.round(count * (100 + 55 * allies) / 100)) - eliteCount;
     let assigned = 0, seen = 0;
     const groups = wv.g.map(([id, n]) => {
       if (ENEMIES[id].leak === 99) return [id, 1];
+      if (ENEMIES[id].elite) return [id, n];
       seen += n;
-      const target = Math.round(seen * slots / count), cnt = target - assigned;
+      const target = Math.round(seen * slots / (count - eliteCount)), cnt = target - assigned;
       assigned = target;
       return [id, cnt];
     });
     const baseHp = groups.reduce((sum, [id, n]) => sum + (ENEMIES[id].leak === 99 ? 0 : ENEMIES[id].hp * n), 0);
-    const normalHp = Math.round(normalBudget * escortRate * (100 + (108 + Math.floor(w / 2)) * allies) / (100 * baseHp));
+    const soloPressure = !legacyWaves && !allies && w >= 20 ? Math.min(18, 3 + Math.floor((w - 20) / 3)) : 0;
+    const normalHp = Math.round(normalBudget * escortRate * (100 + soloPressure + (108 + Math.floor(w / 2)) * allies) / (100 * baseHp));
     // 3–4인 초중반에는 훈련과 전직이 갖춰지기 전의 보스 체력 증가를 완화한다.
     const midCoopRelief = Math.floor(Math.max(0, 20 - Math.abs(w - 39)) * Math.max(0, allies - 1) * 5 / 4);
     const bossHp = bossBudget * (100 + (110 + Math.floor(w / 2) - midCoopRelief + Math.max(0, w - 62) * 2) * allies);
@@ -394,7 +444,7 @@
       const hpm = boss ? Math.round(bossHp / enemy.hp) : normalHp;
       const bossAttack = boss ? Math.max(0, w - 39) * allies : 0;
       const royalAttack = boss && w === WAVES_N - 1 ? 325 * allies + 20 * Math.max(0, allies - 1) : 0;
-      const pct = Math.floor(attackPct * (boss && w < 20 ? 75 : openingAttack) / 100);
+      const pct = Math.floor(attackPct * (boss && w < 20 ? 75 : openingAttack) / 100) + (boss ? 0 : soloPressure);
       for (let i = 0; i < cnt; i++) out.push({ id, hpm, attackBonus: attackBonus + bossAttack + royalAttack, attackPct: pct });
     });
     // 일반 적 순서만 시드로 섞고 보스는 마지막에 둔다.
@@ -422,8 +472,8 @@
     });
     return us;
   }
-  function fight(S, withFrames) {
-    const units = buildUnits(S), wave = waveFor(S), E = [], frames = [], init = units.map(u => ({ id: u.id, p: u.p, cls: u.cls, evo: u.evo, lv: u.lv, x: u.x, y: u.y, mhp: u.mhp }));
+  function fight(S, withFrames, legacyWaves) {
+    const units = buildUnits(S), wave = waveFor(S, legacyWaves), E = [], frames = [], init = units.map(u => ({ id: u.id, p: u.p, cls: u.cls, evo: u.evo, lv: u.lv, x: u.x, y: u.y, mhp: u.mhp }));
     let spawn = 0, summons = 0, leaks = 0, kills = 0, t = 0, ev = [];
     function captureFrame() {
       const finished = new Set(ev.filter(v => v[0] === 3 || v[0] === 5).map(v => v[1]));
@@ -517,7 +567,7 @@
           for (const u of units) if (u.alive && t - (u.slowedAt ?? -10) >= 10 && Math.abs(u.x - e.x) <= 1500) { u.cd += 2; u.slowedAt = t; }
         }
         if (e.ability === "summon" && summons < MAX_SUMMONS && e.summons < 2 && e.age % 45 === 0) {
-          spawnEnemy({ id: S.w < 80 ? "e6" : "x9a", hpm: 100 + 5 * S.w, attackBonus: Math.floor(S.w / 4) }, wave.length + summons, e.x + 300);
+          spawnEnemy({ id: summonKind(S.w), hpm: 100 + 5 * S.w, attackBonus: Math.floor(S.w / 4) }, wave.length + summons, e.x + 300);
           e.summons++; summons++;
         }
         if (e.cd > 0) e.cd--;
@@ -556,7 +606,7 @@
     if (S.over || S.cleared) return null;
     acts = acts || [];
     S.P.forEach((P, p) => { (acts[p] || []).forEach(a => act(S, p, a)); });
-    const res = fight(S, opts && opts.frames), wv = waveSpec(S.w);
+    const res = fight(S, opts?.frames, opts?.legacyWaves), wv = waveSpec(S.w);
     res.type = wv.t; res.wave = S.w; res.turn = S.turn;
     S.P.forEach(P => {
       let g = 150 + 30 * Math.min(S.w, 19) + 36 * Math.max(0, S.w - 19); g += Math.floor(g * itemSum(P, "bonus") / 100);
@@ -627,5 +677,5 @@
     return acts;
   }
 
-  return { WAVES_N, STAGES, stageOf, ENEMY_ABILITIES, TICK_MAX, LANE, CLS, CLASSES, EVO, PRISM, TRAITS, CORES, CORE_IDS, ITEMS, ENEMIES, WAVES, LINES, WILD, MAXLV, AWAKEN_MAX, TRAIN_MAX, maxLvOf, setup, clone, act, resolve, fight, waveSpec, waveFor, evalGrid, botPlan, spinCost, freeSpins, nudgeMax, capOf, lvMul, hasCore, itemCount, itemMaxed, trainCost, shopReCost, buildUnits, addUnit, activeCls };
+  return { WAVES_N, STAGES, stageOf, ENEMY_ABILITIES, TICK_MAX, LANE, CLS, CLASSES, EVO, PRISM, TRAITS, CORES, CORE_IDS, ITEMS, ENEMIES, WAVES, LINES, WILD, MAXLV, AWAKEN_MAX, TRAIN_MAX, maxLvOf, setup, clone, act, resolve, fight, waveSpec, waveFor, summonKind, evalGrid, botPlan, spinCost, freeSpins, nudgeMax, capOf, lvMul, hasCore, itemCount, itemMaxed, trainCost, shopReCost, buildUnits, addUnit, activeCls };
 });

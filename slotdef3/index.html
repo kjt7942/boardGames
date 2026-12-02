@@ -55,14 +55,14 @@ const loadSave=()=>{try{
     s.store&&s.store.start&&Array.isArray(s.acts)?s:null;
 }catch(e){return null}};
 const clearSave=()=>{try{localStorage.removeItem(SAVE_KEY)}catch(e){}};
-let resumeSave=null;
+let resumeSave=null, legacyUntilTurn=0;
 function saveGame(){
   if(!ctx||!ctx.isSolo||!base||base.over||base.cleared||!ctx.store||!DATA.start)return;
   try{
     const st={start:ctx.store.start};
     Object.keys(ctx.store).forEach(k=>{const m=/^(?:d(\d+)_\d+|adv(\d+))$/.exec(k);if(m&&Number(m[1]??m[2])<base.turn)st[k]=ctx.store[k]});
     // 훈련과 상점 새로고침은 완료한 행동 로그와 현재 준비 행동을 재생해 복원한다.
-    localStorage.setItem(SAVE_KEY,JSON.stringify({v:5,wn:SAVE_WAVES,np,w:base.w,turn:base.turn,lives:base.lives,acts:phase==="prep"?acts:[],store:st,ts:Date.now()}));
+    localStorage.setItem(SAVE_KEY,JSON.stringify({v:5,wn:SAVE_WAVES,np,w:base.w,turn:base.turn,lives:base.lives,legacyUntilTurn,acts:phase==="prep"?acts:[],store:st,ts:Date.now()}));
   }catch(e){}
 }
 const contBtn=document.createElement("button");contBtn.id="contBtn";contBtn.style.cssText="width:100%;margin-top:6px;padding:14px";
@@ -88,9 +88,10 @@ const TNAME={crit:"치명",pierce:"관통",guard:"수호",splash:"범위",thorns
 const TIMG={crit:"crit",pierce:"pierce",guard:"guard",splash:"splash",thorns:"thorns",swift:"swift",aura:"guard",heal:"vamp"};
 const imgTag=(src,emo,cls)=>`<img class="${cls||"spr"}" src="${src}" alt="" onerror="this.outerHTML='<span class=&quot;emo&quot;>${emo}</span>'">`;
 const unitKey=u=>u.cls+(u.evo&&u.cls!=="pr"?"_"+u.evo:"");
-const AV="6";
+const AV="8";
 const unitImg=(u,cls)=>imgTag(`img/units/${unitKey(u)}.webp?v=${AV}`,EMO[u.cls],cls);
-const enemyImg=(id,cls)=>imgTag(`img/enemies/${id}.webp?v=${AV}`,EMO[id],cls);
+const enemyArt=id=>EN[id]?.art||id;
+const enemyImg=(art,cls)=>imgTag(`img/enemies/${art}.webp?v=${AV}`,EMO[art],cls);
 const sheetOK={},sheetTry={};
 function useSheets(root){
   root.querySelectorAll(".bd[data-k]:not(.sheet)").forEach(el=>{
@@ -101,6 +102,20 @@ function useSheets(root){
     if(!sheetTry[k]){sheetTry[k]=[];const im=new Image();im.onload=()=>{sheetOK[k]=1;sheetTry[k].forEach(f=>f());sheetTry[k]=[]};im.onerror=()=>{sheetOK[k]=0};im.src=`img/anim/${k}.webp?v=${AV}`}
     sheetTry[k].push(on);
   });
+}
+// 이번·다음 웨이브에 나올 적 그림을 준비 화면에서 미리 받아 전투 시작 때 늦게 뜨지 않게 한다
+const warmed={};
+function preloadEnemies(w){
+  for(const n of [w,w+1]){
+    const groups=E.waveSpec(n)?.g||[];
+    const artKeys=groups.map(([id])=>enemyArt(id));
+    if(groups.some(([id])=>EN[id].ability==="summon"))artKeys.push(E.summonKind(n));
+    for(const art of artKeys){
+      if(warmed[art])continue;
+      warmed[art]=1;
+      for(const dir of ["enemies","anim"])new Image().src=`img/${dir}/${art}.webp?v=${AV}`;
+    }
+  }
 }
 const uName=u=>u.cls==="pr"?E.PRISM.name:(u.evo?E.EVO[u.cls][u.evo].name:CL[u.cls].name);
 
@@ -158,6 +173,7 @@ function leaveGame(){
   if(session&&!session.isSolo)session.leave();
 }
 function start(c){
+  legacyUntilTurn=0;
   clearTimers();ctx=c;me=c.me;np=c.np;names=c.names;DATA={};base=null;work=null;acts=[];committed=false;phase="wait";queue=[];shownOver=false;started=false;modal="";sel=0;nudgeMode=false;winLines=[];result=null;announcedStage=-1;shopTab="gear";departed=new Set();
   app.innerHTML=`<div class="s2-wrap"><div class="dim" style="grid-column:1/3">게임을 준비하는 중…</div></div>`;
   c.onLeft=p=>{if(ctx===c){departed.add(p);if(phase==="prep"&&!modalOpen()&&!dragging)draw();syncHost()}};
@@ -198,7 +214,11 @@ function onData(x){
   if(!base){base=E.setup(np,DATA.start.seed);
     if(resumeSave){ // 이어하기: 완료한 전투 시도를 애니메이션 없이 재생한다.
       const rs=resumeSave;resumeSave=null;
-      while(!base.over&&!base.cleared&&base.turn<rs.turn&&complete(base.turn))E.resolve(base,resolvedActions(base.turn));
+      // 이전 버전에서 끝낸 시도는 기존 규칙으로 복원하고 현재 웨이브부터 새 편성을 쓴다.
+      legacyUntilTurn=Number.isSafeInteger(rs.legacyUntilTurn)&&rs.legacyUntilTurn>=0&&rs.legacyUntilTurn<=rs.turn?rs.legacyUntilTurn:rs.turn;
+      while(!base.over&&!base.cleared&&base.turn<rs.turn&&complete(base.turn)){
+        E.resolve(base,resolvedActions(base.turn),{legacyWaves:base.turn<legacyUntilTurn});
+      }
       announcedStage=Math.floor(base.w/10);
       enterPrep(base.turn===rs.turn?rs.acts:[]);
       return}
@@ -229,6 +249,7 @@ function enterPrep(savedActs=[]){
   music(stageTrack(base.w));snd("wave_start",.7);
   if(!committed&&work.P[me].offer)modal="core";
   draw();saveGame();
+  preloadEnemies(base.w);
   const stage=stageOf(base.w);if(base.w%10===0&&stage.n!==announcedStage){announcedStage=stage.n;try{FX.banner("🗺️ 새로운 전장 — "+stage.name,"#c9a8ff")}catch(e){}}
 }
 function timerTick(){
@@ -427,7 +448,9 @@ function playNext(){
     const fm=fr[f++];
     fm.u.forEach(([id,hp,al,x])=>{const d=ue[id];if(!d)return;d.classList.toggle("dead",!al);if(x!=null){d.classList.toggle("walk",al&&Math.abs(x-d._x)>5);d._x=x;d.style.left=(x/100)+"%"}const b=d.querySelector(".hp b");if(b)b.style.width=Math.round(hp*100/U[id].mhp)+"%"});
     const seen={};
-    fm.e.forEach(([i,id,x,hp,mhp])=>{seen[i]=1;let d=ee[i];if(!d){d=document.createElement("div");d.className="s2-e spawn"+(E.ENEMIES[id].leak===99?" boss big":E.ENEMIES[id].leak===2?" big":"");d.style.top=`calc(var(--gy) + ${(i%3)*10}% + 1%)`;d.style.zIndex=69+(i%3)*10;d._x=x;d.style.setProperty("--dl",(i%5)*-.17+"s");d.innerHTML=`<div class="bd" data-k="${id}">${enemyImg(id)}<div class="sp"></div></div><i class="hp"><b></b></i>`;field.appendChild(d);ee[i]=d;useSheets(d)}
+    fm.e.forEach(([i,id,x,hp,mhp])=>{seen[i]=1;let d=ee[i];if(!d){
+      const art=enemyArt(id),leak=EN[id].leak;
+      d=document.createElement("div");d.className="s2-e spawn"+(leak===99?" boss big":leak===2?" big":"");d.style.top=`calc(var(--gy) + ${(i%3)*10}% + 1%)`;d.style.zIndex=69+(i%3)*10;d._x=x;d.style.setProperty("--dl",(i%5)*-.17+"s");d.innerHTML=`<div class="bd" data-k="${art}">${enemyImg(art)}<div class="sp"></div></div><i class="hp"><b></b></i>`;if(leak===99)bossAura(d,id);field.appendChild(d);ee[i]=d;useSheets(d)}
       if(!d._dy){d.classList.toggle("walk",Math.abs(x-d._x)>5);d._x=x;d.style.left=Math.min(98,x/100)+"%";d.querySelector(".hp b").style.width=Math.round(hp*100/mhp)+"%"}});
     Object.keys(ee).forEach(k=>{if(!seen[k]&&!ee[k]._dy){ee[k].remove();delete ee[k]}});
     fm.ev.forEach(e=>doFx(field,U,ue,ee,e));
@@ -491,6 +514,15 @@ function projectile(field,kind,a,b,size,angle,done){
     el.style.setProperty("--fx-x",(b.x-a.x)*field.clientWidth/100+"px");
     el.style.setProperty("--fx-y",(b.y-a.y)*field.clientHeight/100+"px");
   },done);
+}
+// 대장 몬스터 아우라: 전장별 색, 바닥 마법진 · 후광 · 솟는 불꽃 · 등장 충격파
+const AURA=["#ffb02e","#b45cff","#ff5a1f","#5fd4ff","#ffd34d","#8dff4a","#5aa0ff","#e27bff","#ff2f45","#9d6bff"];
+function bossAura(d,id){
+  const m=id.match(/^x(\d+)/),stage=m?+m[1]:(id==="j2"||id==="b2")?2:1;
+  d.style.setProperty("--au",AURA[stage-1]);
+  if(id[0]==="b"||/k$/.test(id))d.classList.add("king");
+  const flames=Array.from({length:10},(_,i)=>`<i class="fl" style="--x:${8+(i*37)%84}%;--d:${-(i*.23).toFixed(2)}s;--t:${(1.1+(i%4)*.18).toFixed(2)}s"></i>`).join("");
+  d.insertAdjacentHTML("afterbegin",`<div class="au" aria-hidden="true"><i class="glow"></i><i class="rays"></i><i class="circle"></i><i class="ring"></i>${flames}<i class="burst"></i></div>`);
 }
 function play(field,el,cls,ms=240){
   if(!el||el.classList.contains(cls))return;
