@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="../theme.css"><link rel="stylesheet" href="theme.css">
 </head>
 <body class="s2">
-<script src="../fx.js"></script><script src="../firebase-config.js"></script><script src="../net.js"></script><script src="engine.js"></script><script src="../partykit.js"></script><script src="../slotdef/audio.js"></script><script src="bgm.js"></script>
+<script src="../fx.js"></script><script src="../firebase-config.js"></script><script src="../net.js"></script><script src="engine.js"></script><script src="../partykit.js"></script><script src="../slotdef/audio.js"></script><script src="bgm.js"></script><script src="sfx.js"></script>
 <script>
 (()=>{
 "use strict";
@@ -74,7 +74,7 @@ const refreshCont=()=>{
  const _setup=PKUI.setup;PKUI.setup=()=>{_setup();refreshCont()};refreshCont()}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const FALL={spin_start:"whoosh",spin_stop:"pop",lock:"tap",merge:"magic",coin:"ok",relic:"ok",ready:"ok",wave_start:"start",boss_roar:"bad",melee_hit:"tap",arrow:"whoosh",fire_cast:"whoosh",fire_boom:"pop",heal:"ok",enemy_hit:"tap",enemy_die:"pop",enemy_die_big:"bad",unit_die:"no",base_hit:"bad",victory:"win",defeat:"lose"};
-const snd=(n,v,r)=>{try{if(window.SDAudio&&SDAudio.has&&SDAudio.has(n)){SDAudio.play(n,v==null?1:v,r||1);return}FX.sfx(FALL[n]||n)}catch(e){}};
+const snd=(n,v,r)=>{try{if(window.S3SFX&&S3SFX.play(n,v==null?1:v,r||1))return;if(window.SDAudio&&SDAudio.has&&SDAudio.has(n)){SDAudio.play(n,v==null?1:v,r||1);return}FX.sfx(FALL[n]||n)}catch(e){}};
 const music=n=>{try{window.S3BGM&&S3BGM.play(n)}catch(e){}};
 const stageTrack=w=>{const i=Math.min(w,E.WAVES_N-1),st=E.stageOf&&E.stageOf(i);return st?st.key:"forest"};
 // 5·10번째 웨이브 전투는 보스곡, 100웨이브는 최종 보스곡, 나머지는 전장곡.
@@ -344,7 +344,7 @@ function playNext(){
    <div class="s2-row2" style="grid-template-columns:1fr 1fr 1fr"><button class="s2-btn dark sm" id="s2Spd">⏩ x${speed}</button><button class="s2-btn dark sm" id="s2Skip">⏭ 건너뛰기</button><span class="s2-last" style="align-self:center">생명 ${q.pre.lives}</span></div></div></div>`;
   const field=app.querySelector("#s2Field"),ue={},ee={},U={};
   res.units.forEach(u=>{U[u.id]=u;const d=document.createElement("div");d.className="s2-u "+(u.p===me?"mine":"mate");d.style.left=(u.x/100)+"%";d.style.top=`calc(var(--gy) + ${u.y*10}% + ${(u.p*2)}%)`;d.style.zIndex=68+u.y*10+u.p*2;d._x=u.x;d.innerHTML=`<div class="bd" data-k="${unitKey(u)}" style="--dl:${(u.id%7)*-.13}s">${unitImg(u)}<div class="sp"></div></div><i class="hp"><b></b></i>`;field.appendChild(d);ue[u.id]=d});useSheets(field);
-  let f=0;const total=fr.length;snd("wave_start",1);
+  let f=0;const total=fr.length;snd("wave_start",1);if(q.w%5===4)setTimeout(()=>snd("boss_roar",1),600);
   const finish=()=>{clearInterval(animT);animT=null;afterBattle(q,res)};
   if(queue.length>0||!total){setTimeout(finish,50);return}
   const bar=app.querySelector("#s2Prog");
