@@ -15,19 +15,21 @@ const FRAME_MS=130;
 const PKUI=PK.shell({title:"슬롯 디펜스 3",icon:"🎰",color:"#c9993a",tagline:"슬롯을 돌려 병사를 모으고, 흡수·전직으로 키워 함께 적의 군단을 막아내세요 (협동)",
  modes:[{v:"solo",label:"🤖 혼자 / 컴퓨터 동료"},{v:"online",label:"🌐 온라인"}],
  options:[{id:"optN",key:"n",label:"컴퓨터 동료",values:[0,1,2,3].map(n=>({v:n,label:n?n+"명":"없음"})),def:0,modes:["solo"],num:true}],
- rules:["<b>목표</b>: 100웨이브를 돌파하고 성(♥ 생명)을 지키세요. 10웨이브마다 새로운 전장으로 이동하며 5번째와 10번째 웨이브에 보스가 등장해요. 생명은 모두가 함께 쓰고, 보스에게 성이 뚫리면 즉시 패배해요.",
-  "<b>슬롯 🎰</b>: 레버를 당겨 골드로 스핀하면 3x3 칸이 돌아가요. 같은 심볼 3개가 <b>가로·세로·대각선</b> 한 줄을 이루면 그 클래스 병사가 1명 소환돼요. 줄이 여러 개 맞으면 그만큼 소환! <b>🃏 조커</b>는 어떤 심볼로도 쳐 줘요. 9칸이 모두 같으면 <b>잭팟</b>(프리즘 기사)!",
-  "<b>넛지 ↓</b>: 세로줄 하나를 아래로 한 칸 밀어요. 웨이브마다 한 번, 모래시계 코어가 있으면 두 번 쓸 수 있어요.",
+ rules:["<b>목표</b> · 적을 전멸시키고 100웨이브를 돌파하세요. 10웨이브마다 새로운 전장으로 이동하며 5번째와 10번째 웨이브에 보스가 등장해요.",
+  "<b>전투 결과</b> · 적이 한 마리라도 성에 닿거나 제한 시간에 적이 남으면 공동 생명을 하나 잃고 같은 웨이브에 다시 도전해요. 패배 보상은 골드 절반이고, 생명이 0이면 게임이 끝나요.",
+  "<b>자동 진행</b> · 켜면 방어 성공 후 다음 웨이브로 이동해 전투를 시작해요. 패배하거나 코어를 고르는 중이거나 창이 열려 있으면 기다려요. 스핀과 구매는 직접 할 수 있어요.",
+  "<b>슬롯 🎰</b> · 레버를 당겨 골드로 스핀하면 3x3 칸이 돌아가요. 같은 심볼 3개가 <b>가로·세로·대각선</b> 한 줄을 이루면 그 클래스 병사가 1명 소환돼요. 줄이 여러 개 맞으면 그만큼 소환! <b>🃏 조커</b>는 어떤 심볼로도 쳐 줘요. 9칸이 모두 같으면 <b>잭팟</b>(프리즘 기사)!",
+  "<b>넛지 ↓</b> · 세로줄 하나를 아래로 한 칸 밀어요. 전투 시도마다 한 번, 모래시계 코어가 있으면 두 번 쓸 수 있어요.",
   "<b>배치</b>: 내 병사 목록에서 선택한 뒤 전장의 빈 곳을 누르거나 병사를 끌어 위치를 정해요. 탱커는 앞에, 궁수·마법사는 뒤에 두세요.",
   "<b>흡수 ⚗️</b>: 병사를 선택해 다른 병사를 <b>흡수</b>시키면 레벨이 올라가고 특성을 물려받아요. LV5가 되면 <b>전직</b>(2갈래 중 선택)! 전직한 병사는 LV8까지 각성! 프리즘 기사는 LV5가 최고예요.",
   "<b>코어와 상점</b>: 웨이브 중간에 <b>코어</b>(슬롯 규칙을 바꾸는 유물) 3장 중 하나를 고르고, <b>상점</b>에서 장비를 종류당 3개까지 보유할 수 있어요. 골드로 상점을 새로고침하거나 훈련소에서 병사의 클래스별 공격력과 체력을 높일 수 있어요.",
   "<b>협동</b>: 모두의 병사가 한 전장에서 함께 싸워요. 인원이 많을수록 적도 많아져요. 병사가 쓰러져도 다음 웨이브에 다시 돌아와요.",
   "<b>음악</b>: Kevin MacLeod (<a href='https://incompetech.com' target='_blank' rel='noopener'>incompetech.com</a>), <a href='https://creativecommons.org/licenses/by/4.0/' target='_blank' rel='noopener'>CC BY 4.0</a> · 반복 재생용으로 편집. Heroic Age, Crypto, Volatile Reaction, Night Vigil, Curse of the Scarab, Wretched Destroyer, Unholy Knight, Mystic Force, Some Amount of Evil, Hero Down, Death and Axes, Final Battle of the Dark Wizards"],
  onStart:sel=>{if(sel.mode==="solo")startSolo(1+sel.n);else openOnline()},
- onNew:()=>{const c=ctx;stop();if(c&&c.leave&&!c.isSolo)c.leave()}});
+ onNew:leaveGame});
 const setVH=()=>{const h=(window.visualViewport&&visualViewport.height)||innerHeight;document.documentElement.style.setProperty("--vh",Math.round(h)+"px")};setVH();addEventListener("resize",setVH);addEventListener("orientationchange",setVH);if(window.visualViewport)visualViewport.addEventListener("resize",setVH);
 const app=document.createElement("div");app.id="app";app.className="s2-stage";PKUI.table.appendChild(app);
-const SAVE_KEY="slotdef3.save.v4", BEST_KEY="slotdef3.best", SAVE_WAVES="w100";
+const SAVE_KEY="slotdef3.save.v5", BEST_KEY="slotdef3.best", SAVE_WAVES="w100", AUTO_KEY="slotdef3.auto";
 const waveLabel=w=>Math.min(w,100)+" / 100";
 const stageFallback=[['forest','가을 숲'],['dungeon','던전'],['volcano','화산'],['frost','설원'],['desert','사막 유적'],['swamp','독 늪'],['storm','폭풍 하늘 성채'],['crystal','수정 동굴'],['abyss','심연 지옥'],['void','공허의 옥좌']].map(([key,name],i)=>({n:i+1,key,name,from:i*10,to:i*10+9}));
 const stageOf=w=>E.stageOf?E.stageOf(Math.min(99,w)):(E.STAGES||stageFallback)[Math.min(9,Math.floor(w/10))];
@@ -48,18 +50,19 @@ function recordWave(w){
 }
 const loadSave=()=>{try{
   const s=JSON.parse(localStorage.getItem(SAVE_KEY));
-  return s&&s.v===4&&s.wn===SAVE_WAVES&&Number.isInteger(s.np)&&s.np>=1&&s.np<=4&&
-    Number.isSafeInteger(s.w)&&s.w>=0&&s.store&&s.store.start&&Array.isArray(s.acts)?s:null;
+  return s&&s.v===5&&s.wn===SAVE_WAVES&&Number.isInteger(s.np)&&s.np>=1&&s.np<=4&&
+    Number.isSafeInteger(s.w)&&s.w>=0&&s.w<E.WAVES_N&&Number.isSafeInteger(s.turn)&&s.turn>=s.w&&
+    s.store&&s.store.start&&Array.isArray(s.acts)?s:null;
 }catch(e){return null}};
 const clearSave=()=>{try{localStorage.removeItem(SAVE_KEY)}catch(e){}};
 let resumeSave=null;
 function saveGame(){
-  if(!ctx||!ctx.isSolo||!base||base.over||!ctx.store||!DATA.start)return;
+  if(!ctx||!ctx.isSolo||!base||base.over||base.cleared||!ctx.store||!DATA.start)return;
   try{
     const st={start:ctx.store.start};
-    Object.keys(ctx.store).forEach(k=>{const m=/^(?:d|adv)(\d+)/.exec(k);if(m&&+m[1]<base.w)st[k]=ctx.store[k]});
+    Object.keys(ctx.store).forEach(k=>{const m=/^(?:d(\d+)_\d+|adv(\d+))$/.exec(k);if(m&&Number(m[1]??m[2])<base.turn)st[k]=ctx.store[k]});
     // 훈련과 상점 새로고침은 완료한 행동 로그와 현재 준비 행동을 재생해 복원한다.
-    localStorage.setItem(SAVE_KEY,JSON.stringify({v:4,wn:SAVE_WAVES,np,w:base.w,lives:base.lives,acts:acts.slice(),store:st,ts:Date.now()}));
+    localStorage.setItem(SAVE_KEY,JSON.stringify({v:5,wn:SAVE_WAVES,np,w:base.w,turn:base.turn,lives:base.lives,acts:phase==="prep"?acts:[],store:st,ts:Date.now()}));
   }catch(e){}
 }
 const contBtn=document.createElement("button");contBtn.id="contBtn";contBtn.style.cssText="width:100%;margin-top:6px;padding:14px";
@@ -102,8 +105,39 @@ function useSheets(root){
 const uName=u=>u.cls==="pr"?E.PRISM.name:(u.evo?E.EVO[u.cls][u.evo].name:CL[u.cls].name);
 
 let ctx=null, me=0, np=0, names=[], DATA={}, base=null, work=null, acts=[], committed=false, phase="wait";
-let sel=0, modal="", absorbSrc=0, nudgeMode=false, winLines=[], speed=1, shopTab="gear";
-let queue=[], hostT=null, timerEnd=0, tickT=null, animT=null, botT=[], shownOver=false, started=false, lastRes=null, announcedStage=-1;
+let sel=0, modal="", absorbSrc=0, nudgeMode=false, winLines=[], speed=1, shopTab="gear", dragging=false;
+let queue=[], hostT=null, hostTurn=-1, timerEnd=0, tickT=null, animT=null, botT=[], autoT=null;
+let shownOver=false, started=false, result=null, announcedStage=-1, departed=new Set();
+let auto=false;
+try{auto=localStorage.getItem(AUTO_KEY)==="1"}catch(e){}
+function clearAuto(){clearTimeout(autoT);autoT=null}
+function autoAction(){
+  if(!auto||!ctx||!document.getElementById("rules").classList.contains("hide"))return;
+  if(phase==="result"&&result.win)return continueResult;
+  if(phase==="prep"&&!committed&&!modalOpen()&&!dragging&&!work.P[me].offer)return commit;
+}
+function syncAuto(){
+  const action=autoAction();
+  if(!action){clearAuto();return}
+  if(autoT!==null)return;
+  const session=ctx, screen=result||work;
+  autoT=setTimeout(()=>{
+    autoT=null;
+    if(ctx===session&&(result||work)===screen&&autoAction()===action)action();
+  },phase==="result"?1500:700);
+}
+document.getElementById("ruleBtn").addEventListener("click",()=>queueMicrotask(syncAuto));
+document.getElementById("ruleClose").addEventListener("click",()=>queueMicrotask(syncAuto));
+addEventListener("pagehide",clearAuto);
+addEventListener("pageshow",syncAuto);
+const autoControl=()=>`<label class="s3-auto"><input type="checkbox" data-auto ${auto?"checked":""}> 자동 진행</label>`;
+app.addEventListener("change",e=>{
+  if(!e.target.matches("[data-auto]"))return;
+  auto=e.target.checked;
+  try{localStorage.setItem(AUTO_KEY,auto?"1":"0")}catch(err){}
+  app.querySelectorAll("[data-auto]").forEach(el=>el.checked=auto);
+  syncAuto();
+});
 
 function openOnline(){
   if(!window.BGNet){PKUI.setup();PKUI.note("온라인 모듈을 불러오지 못했어요");return}
@@ -115,49 +149,85 @@ function startSolo(n,sv){
     set onData(f){fake._d=f;f(store)},get onData(){return fake._d},get store(){return store},leave(){},finish(){},onLeft:null};
   resumeSave=sv||null;start(fake);
 }
-function clearTimers(){clearTimeout(hostT);clearInterval(tickT);clearInterval(animT);botT.forEach(clearTimeout);botT=[];hostT=null;tickT=null;animT=null}
-function stop(){clearTimers();music(null);ctx=null;base=null;work=null;started=false}
+function clearHost(){clearTimeout(hostT);hostT=null;hostTurn=-1}
+function clearTimers(){clearHost();clearAuto();clearBattleFx();clearInterval(tickT);clearInterval(animT);botT.forEach(clearTimeout);botT=[];tickT=null;animT=null}
+function stop(){clearTimers();music(null);ctx=null;base=null;work=null;resumeSave=null;started=false;phase="wait";app.replaceChildren()}
+function leaveGame(){
+  const session=ctx;
+  saveGame();stop();
+  if(session&&!session.isSolo)session.leave();
+}
 function start(c){
-  clearTimers();ctx=c;me=c.me;np=c.np;names=c.names;DATA={};base=null;work=null;acts=[];committed=false;phase="wait";queue=[];shownOver=false;started=false;modal="";sel=0;nudgeMode=false;winLines=[];lastRes=null;announcedStage=-1;shopTab="gear";
-  app.innerHTML=`<div class="s2-wrap"><div class="dim" style="grid-column:1/3">게임을 준비하는 중…</div></div>`;c.onData=onData;
+  clearTimers();ctx=c;me=c.me;np=c.np;names=c.names;DATA={};base=null;work=null;acts=[];committed=false;phase="wait";queue=[];shownOver=false;started=false;modal="";sel=0;nudgeMode=false;winLines=[];result=null;announcedStage=-1;shopTab="gear";departed=new Set();
+  app.innerHTML=`<div class="s2-wrap"><div class="dim" style="grid-column:1/3">게임을 준비하는 중…</div></div>`;
+  c.onLeft=p=>{if(ctx===c){departed.add(p);if(phase==="prep"&&!modalOpen()&&!dragging)draw();syncHost()}};
+  c.onData=x=>{if(ctx===c)onData(x)};
 }
 const nm=p=>esc(names[p]||"?");
-const complete=r=>DATA["adv"+r]!==undefined||Array.from({length:np},(_,p)=>p).every(p=>DATA["d"+r+"_"+p]!==undefined);
+const doneKey=(turn,p)=>"d"+turn+"_"+p;
+const prepKey=(turn,p)=>"p"+turn+"_"+p;
+const advanceKey=turn=>"adv"+turn;
+const submitted=(turn,p)=>DATA[doneKey(turn,p)]!==undefined;
+const seats=()=>Array.from({length:np},(_,p)=>p);
+const complete=turn=>DATA[advanceKey(turn)]!==undefined||(ctx.isSolo&&seats().every(p=>submitted(turn,p)));
+// 문자열은 행동이 없어도 Firebase에 제출 기록을 남긴다.
+const actionsAt=(turn,p)=>JSON.parse(DATA[doneKey(turn,p)]??"[]");
+const allActions=turn=>seats().map(p=>actionsAt(turn,p));
+const resolvedActions=turn=>DATA[advanceKey(turn)]===undefined?allActions(turn):JSON.parse(DATA[advanceKey(turn)]);
+
+function syncHost(){
+  if(!ctx||ctx.isSolo||!base||base.over||base.cleared)return;
+  const active=seats().filter(p=>!departed.has(p)), turn=base.turn;
+  if(active[0]!==me||complete(turn)){clearHost();return}
+  const ready=active.every(p=>submitted(turn,p)||DATA[prepKey(turn,p)]!==undefined);
+  const done=active.every(p=>submitted(turn,p));
+  if(!ready){clearHost();return}
+  if(hostTurn===turn&&!done)return;
+  clearHost();hostTurn=turn;
+  const session=ctx;
+  // 공용 마감은 모두가 결과 창을 닫은 뒤부터 적용한다. 참가자들은 같은 확정 행동을 읽는다.
+  hostT=setTimeout(()=>{
+    hostT=null;
+    if(ctx===session&&base.turn===turn&&!complete(turn))session.put(advanceKey(turn),JSON.stringify(allActions(turn)));
+  },done?0:prepMs()+4000);
+}
 
 function onData(x){
   DATA=x||{};if(!ctx||phase==="end")return;
   if(!DATA.start){if(ctx.isHost&&!started){started=true;ctx.put("start",{seed:(Math.random()*4294967296)>>>0})}return}
   if(!base){base=E.setup(np,DATA.start.seed);
-    if(resumeSave){ // 이어하기: 지난 웨이브를 애니메이션 없이 다시 계산해 저장 시점으로 복원
+    if(resumeSave){ // 이어하기: 완료한 전투 시도를 애니메이션 없이 재생한다.
       const rs=resumeSave;resumeSave=null;
-      while(!base.over&&!base.cleared&&base.w<rs.w&&complete(base.w)){const r=base.w,a=Array.from({length:np},(_,p)=>DATA["d"+r+"_"+p]||[]);E.resolve(base,a)}
+      while(!base.over&&!base.cleared&&base.turn<rs.turn&&complete(base.turn))E.resolve(base,resolvedActions(base.turn));
       announcedStage=Math.floor(base.w/10);
-      enterPrep(base.w===rs.w?rs.acts:[]);
+      enterPrep(base.turn===rs.turn?rs.acts:[]);
       return}
-    enterPrep()}
-  let guard=0;
-  while(!base.over&&!base.cleared&&complete(base.w)&&guard++<100){
-    const r=base.w,pre=E.clone(base),a=Array.from({length:np},(_,p)=>DATA["d"+r+"_"+p]||[]);
-    E.resolve(base,a);queue.push({pre,acts:a,w:r});
   }
-  if(queue.length&&phase!=="battle")playNext();
-  else if(phase==="prep"){committed=committed||DATA["d"+base.w+"_"+me]!==undefined;if(!modalOpen())draw()}
-  else if(phase==="wait"||phase==="end")draw();
+  while(!base.over&&!base.cleared&&complete(base.turn)){
+    const pre=E.clone(base),a=resolvedActions(base.turn);
+    E.resolve(base,a);queue.push({pre,acts:a,w:pre.w});
+  }
+  if(queue.length&&(phase==="wait"||phase==="prep"))playNext();
+  else if(phase==="wait")enterPrep();
+  else if(phase==="prep"){committed=committed||submitted(base.turn,me);if(!modalOpen()&&!dragging)draw()}
+  syncHost();
 }
 const modalOpen=()=>!!modal;
 function prepMs(){return 90000}
 function enterPrep(savedActs=[]){
-  phase="prep";acts=[];sel=0;modal="";absorbSrc=0;nudgeMode=false;winLines=[];
-  committed=!!(base&&DATA["d"+base.w+"_"+me]!==undefined);
+  clearAuto();
+  phase="prep";acts=[];sel=0;modal="";absorbSrc=0;nudgeMode=false;winLines=[];dragging=false;
+  const session=ctx, turn=base.turn;
+  committed=submitted(turn,me);
   work=E.clone(base);
-  if(committed&&DATA["d"+base.w+"_"+me])DATA["d"+base.w+"_"+me].forEach(a=>E.act(work,me,a));
+  if(committed)actionsAt(turn,me).forEach(a=>E.act(work,me,a));
   if(!committed)savedActs.forEach(a=>{const r=E.act(work,me,a);if(r&&!r.err)acts.push(a)});
   recordWave(base.w+1);
   timerEnd=Date.now()+prepMs();clearInterval(tickT);tickT=setInterval(timerTick,500);
-  if(ctx&&ctx.isHost&&!ctx.isSolo){clearTimeout(hostT);const r=base.w;hostT=setTimeout(()=>{if(ctx&&base&&base.w===r&&!complete(r))ctx.put("adv"+r,1)},prepMs()+4000)}
-  if(ctx&&ctx.isSolo&&np>1&&!committed){botT.forEach(clearTimeout);botT=[];for(let p=1;p<np;p++){const r=base.w;botT.push(setTimeout(()=>{if(ctx&&base&&base.w===r&&DATA["d"+r+"_"+p]===undefined)ctx.put("d"+r+"_"+p,E.botPlan(base,p))},2500+p*1800))}}
+  if(!session.isSolo&&!committed)session.put(prepKey(turn,me),1);
+  if(session.isSolo&&np>1){for(let p=1;p<np;p++){botT.push(setTimeout(()=>{if(ctx===session&&base.turn===turn&&!submitted(turn,p))session.put(doneKey(turn,p),JSON.stringify(E.botPlan(base,p)))},2500+p*1800))}}
   music(stageTrack(base.w));snd("wave_start",.7);
-  if(work.P[me].offer)modal="core";
+  if(!committed&&work.P[me].offer)modal="core";
   draw();saveGame();
   const stage=stageOf(base.w);if(base.w%10===0&&stage.n!==announcedStage){announcedStage=stage.n;try{FX.banner("🗺️ 새로운 전장 — "+stage.name,"#c9a8ff")}catch(e){}}
 }
@@ -169,17 +239,18 @@ function timerTick(){
 }
 function send(a){
   if(phase!=="prep"||committed)return null;
-  const r=E.act(work,me,a);if(!r||r.err)return null;acts.push(a);saveGame();return r;
+  const r=E.act(work,me,a);if(!r||r.err)return null;clearAuto();acts.push(a);saveGame();return r;
 }
 function commit(){
-  if(phase!=="prep"||committed||!ctx)return;committed=true;modal="";snd("ready");ctx.put("d"+base.w+"_"+me,acts.slice());draw();
+  if(phase!=="prep"||committed||!ctx)return;
+  clearAuto();committed=true;modal="";snd("ready");ctx.put(doneKey(base.turn,me),JSON.stringify(acts));draw();
 }
 
 // ───── 화면 ─────
 function hud(S,P,battle){
   const n=P.army.length;
   return `<div class="s2-hud"><div class="s2-chips4"><div class="chip"><img src="img/ui/ic_gold.webp" alt=""><b>${P.gold}</b></div><div class="chip"><img src="img/ui/ic_gem.webp" alt=""><b>${P.gem}</b></div><div class="chip"><img src="img/ui/ic_unit.webp" alt=""><b>${n}/${E.capOf(P)}</b></div><div class="chip lv"><img src="img/ui/ic_heart.webp" alt=""><b>${S.lives}</b></div></div>
-  <div class="s2-chips2"><div class="chipw s2-wave"><img src="img/ui/ic_wave.webp" alt="">웨이브 <b>${waveLabel(S.w+1)}</b></div><div class="chipw tm"><img src="img/ui/ic_timer.webp" alt=""><span id="s2Timer">${battle?"전투":""}</span></div></div></div>`;
+  <div class="s2-chips2"><div class="chipw s2-wave"><img src="img/ui/ic_wave.webp" alt="">웨이브 <b>${waveLabel(S.w+1)}</b></div><div class="chipw tm"><img src="img/ui/ic_timer.webp" alt=""><span id="s2Timer">${battle?"전투":""}</span></div>${autoControl()}</div></div>`;
 }
 const fieldX=x=>14+Math.max(0,Math.min(1,(x-300)/5200))*72;
 const gameX=x=>Math.round(300+(Math.max(14,Math.min(86,x))-14)/72*5200);
@@ -187,7 +258,7 @@ function fieldUnitHtml(u,mine,selId,offset=0){
   return `<div class="s2-u ${mine?"mine":"mate"}${selId===u.id?" sel":""}" data-u="${u.id}" style="left:${fieldX(u.x)+offset}%;top:calc(var(--gy) + ${u.y*10}% + ${((u.p||0)*2)}%);z-index:${(mine?160:60)+u.y*10+(u.p||0)*2}"><div class="bd" data-k="${unitKey(u)}" style="--dl:${(u.id%7)*-.13}s">${unitImg(u)}<div class="sp"></div></div><span class="lvb">LV${u.lv}</span></div>`;
 }
 function draw(){
-  if(!base||phase==="battle")return;
+  if(!base||phase!=="prep")return;
   const S=work||base;setStage(S.w);
   const P=S.P[me],cost=E.spinCost(S,P),free=Math.max(0,E.freeSpins(P)-P.spins),dis=committed||phase!=="prep";
   const nl=E.nudgeMax(P)-P.nudge;
@@ -196,16 +267,16 @@ function draw(){
   const ng=`<div class="s3-badge nudge${nl<=0?" zero":""}">넛지 ${nl}/${E.nudgeMax(P)}</div><div class="s3-badge price">스핀 ${free?"무료 "+free:"💰"+cost}</div>${[0,1,2].map(c=>`<button class="s3-arrow a${c}" data-ng="${c}:1" aria-label="${c+1}번째 줄 아래로" ${noff}></button>`).join("")}`;
   const seenPos={};const mine=P.army.map(u=>{const k=u.x+":"+u.y,n=seenPos[k]||0;seenPos[k]=n+1;return fieldUnitHtml(Object.assign({p:0},u),true,sel,n?((n%2?1:-1)*Math.ceil(n/2)*2):0)}).join("");
   const mates=S.P.map((_,p)=>p).filter(p=>p!==me).map(p=>S.P[p].army.map(u=>fieldUnitHtml(Object.assign({},u,{p:p+1}),false,0)).join("")).join("");
-  const mateInfo=S.P.map((_,p)=>p).filter(p=>p!==me).map(p=>{const ok=DATA["d"+base.w+"_"+p]!==undefined;return `<div class="s2-mate${ok?" ready":""}"><b>${nm(p)}</b> · 병사 ${base.P[p].army.length} <span>${ok?"✅ 준비":"⏳ 생각 중"}</span></div>`}).join("");
+  const mateInfo=seats().filter(p=>p!==me).map(p=>{const ok=submitted(base.turn,p);return `<div class="s2-mate${ok?" ready":""}"><b>${nm(p)}</b> · 병사 ${base.P[p].army.length} <span>${departed.has(p)?"나감":ok?"✅ 준비":"⏳ 생각 중"}</span></div>`}).join("");
+  const prev=base.hist.at(-1);
   app.innerHTML=`<div class="s2-wrap prep-layout">${hud(S,P,false)}
   <div class="s2-cab"><div class="s2-grid">${cells}</div></div>${ng}
   <button class="s2-lever" id="s2Lever" ${dis||(!free&&P.gold<cost)?"disabled":""} aria-label="레버"></button>
   <div class="s2-btns"><button class="s2-btn gold" id="s2Absorb" ${dis||P.army.length<1?"disabled":""}><span class="t">병사·흡수</span></button><button class="s2-btn purple" id="s2Shop" ${dis?"disabled":""}><span class="t">상점${P.offer?" 🎁":""}</span></button><button class="s2-btn red" id="s2Go" ${dis?"disabled":""}><span class="t">${committed?"⏳ 대기 중":"전투 시작"}</span></button></div>
-  <div class="s2-field prep" id="s2Field"><div class="s3-flag"></div><div class="s3-portal"></div>${mates}${mine}<div class="s3-field-info">${bossMessage(S.w)?`<span class="s3-prep-boss">${bossMessage(S.w)}</span>`:""}${mateInfo}${base.hist.length?`<span class="s2-last">지난 웨이브: 처치 ${base.hist[base.hist.length-1].kills} · 성 피해 ${base.hist[base.hist.length-1].leaks}</span>`:""}</div></div>
+  <div class="s2-field prep" id="s2Field"><div class="s3-flag"></div><div class="s3-portal"></div>${mates}${mine}<div class="s3-field-info">${bossMessage(S.w)?`<span class="s3-prep-boss">${bossMessage(S.w)}</span>`:""}${mateInfo}${prev?`<span class="s2-last">지난 전투 · 처치 ${prev.kills} · ${prev.win?"방어 성공":"생명 -1"}</span>`:""}</div></div>
   <div class="s3-army" aria-label="내 병사 목록">${P.army.map(u=>`<button class="s3-unit-chip${sel===u.id?" selected":""}" data-unit-chip="${u.id}" aria-pressed="${sel===u.id}" title="${esc(uName(u))} LV${u.lv}">${unitImg(u)}<span>LV${u.lv}${u.evo?" ★":""}</span></button>`).join("")||"<span>소환한 병사가 여기에 표시돼요</span>"}<button class="s3-clear" id="s3Clear" ${sel?"":"disabled"}>선택 해제</button></div><div class="s2-inv">${invSlots(P)}</div></div>${modalHtml(S,P)}`;
-  if(phase==="end")PKUI.msg(base.over?"💀 패배":"🏆 100웨이브 돌파!",base.over?"bad":"good");
-  else PKUI.msg(committed?"모두 준비되면 전투가 시작돼요":bossMessage(S.w)||"🎰 스핀으로 병사를 모으고, 전장에서 위치를 정해요");
-  bind();timerTick();useSheets(app);
+  PKUI.msg(committed?"모두 준비되면 전투가 시작돼요":bossMessage(S.w)||"🎰 스핀으로 병사를 모으고, 전장에서 위치를 정해요");
+  bind();timerTick();useSheets(app);syncAuto();
 }
 function invList(P){
   return P.cores.map(c=>({n:E.CORES[c].name,d:E.CORES[c].d,i:`img/core/${c}.webp`})).concat([...new Set(P.items)].map(c=>({n:E.ITEMS[c].name+" x"+E.itemCount(P,c),d:E.ITEMS[c].d,i:`img/item/${c}.webp`})));
@@ -264,15 +335,18 @@ function reelSpin(){
   const cells=[...app.querySelectorAll(".s2-cell")];cells.forEach((el,i)=>{el.classList.add("spinning");setTimeout(()=>{el.classList.remove("spinning");el.classList.add("land");setTimeout(()=>el.classList.remove("land"),260)},300+(i%3)*130+((i/3|0)*70))});
 }
 function showResult(r){
+  const prep=work;
   winLines=[];
   if(r&&r.lines&&r.lines.length)r.lines.forEach(l=>E.LINES[l.li].forEach(i=>{if(winLines.indexOf(i)<0)winLines.push(i)}));
   if(r&&r.jack>=0){winLines=[0,1,2,3,4,5,6,7,8]}
   const refund=r&&r.got?r.got.reduce((n,g)=>n+(g.r&&g.r.refund||0),0):0;
+  const learned=r&&r.got?[...new Set(r.got.flatMap(g=>g.r&&g.r.tr||[]))]:[];
   const gs=r&&r.got?r.got.filter(g=>g.cls):[],n=gs.length,nms=gs.map(g=>g.cls==="pr"?E.PRISM.name:CL[g.cls].name).join("·");
   setTimeout(()=>{
+    if(phase!=="prep"||work!==prep||committed)return;
     if(refund){try{FX.banner("최대 육성 — 골드 +"+refund,"#ffd24d")}catch(e){}snd("coin",1)}
     else if(r&&r.jack>=0){try{FX.banner("💎 잭팟! 프리즘 기사!","#ffd24d");FX.confetti()}catch(e){}snd("relic",1)}
-    else if(n){try{FX.banner("⚔️ "+nms+" 소환!","#ffd24d")}catch(e){}snd("merge",1)}
+    else if(n){const auto=gs.some(g=>g.r&&g.r.auto);try{FX.banner(auto?"⚗️ "+nms+" 자동 흡수! 레벨 업"+(learned.length?" · "+learned.map(t=>TNAME[t]).join("·")+" 계승":""):"⚔️ "+nms+" 소환!","#ffd24d")}catch(e){}snd("merge",1)}
     draw();
   },300+2*130+2*70+330);
 }
@@ -280,7 +354,8 @@ function bind(){
   const q=s=>app.querySelector(s);
   const doSpin=()=>{
     const r=send({t:"spin"});if(!r)return;
-    nudgeMode=false;winLines=[];snd("spin_start",.9);setTimeout(()=>snd("spin_stop",1),420);
+    const prep=work;
+    nudgeMode=false;winLines=[];snd("spin_start",.9);setTimeout(()=>{if(phase==="prep"&&work===prep&&!committed)snd("spin_stop",1)},420);
     draw();reelSpin();const lv=q("#s2Lever");if(lv){lv.classList.add("pull");setTimeout(()=>lv.classList.remove("pull"),300)}
     showResult(r);
   };
@@ -310,7 +385,7 @@ function bindField(){
   let drag=null;
   f.querySelectorAll(".s2-u.mine").forEach(el=>{
     el.addEventListener("pointerdown",e=>{
-      if(committed)return;const id=+el.dataset.u;sel=id;drag={el,id,sx:e.clientX,sy:e.clientY,moved:false};el.setPointerCapture(e.pointerId);
+      if(committed)return;dragging=true;clearAuto();const id=+el.dataset.u;sel=id;drag={el,id,sx:e.clientX,sy:e.clientY,moved:false};el.setPointerCapture(e.pointerId);
       f.querySelectorAll(".s2-u.sel").forEach(x=>x.classList.remove("sel"));el.classList.add("sel");e.preventDefault();
     });
     el.addEventListener("pointermove",e=>{
@@ -319,14 +394,14 @@ function bindField(){
       el.style.left=x+"%";el.style.top=Math.max(18,Math.min(94,y))+"%";drag.x=x;drag.y=y;
     });
     const end=e=>{
-      if(!drag||drag.el!==el)return;const d=drag;drag=null;el.classList.remove("dragging");
+      if(!drag||drag.el!==el)return;const d=drag;drag=null;dragging=false;el.classList.remove("dragging");
       if(!d.moved){snd("tap");draw();return}
       const r=f.getBoundingClientRect();
       const gy=parseFloat(getComputedStyle(f).getPropertyValue("--gy"))||56,gh=parseFloat(getComputedStyle(f).getPropertyValue("--gh"))||30;
       const row=Math.max(0,Math.min(2,Math.round((d.y-gy)/10)));
       send({t:"move",id:d.id,x:gameX(d.x),y:row});snd("tap");draw();
     };
-    el.addEventListener("pointerup",end);el.addEventListener("pointercancel",()=>{drag=null;draw()});
+    el.addEventListener("pointerup",end);el.addEventListener("pointercancel",()=>{drag=null;dragging=false;draw()});
   });
   f.addEventListener('click',e=>{if(committed||!sel||e.target.closest('.s2-u.mine'))return;const r=f.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*100,y=(e.clientY-r.top)/r.height*100,gy=parseFloat(getComputedStyle(f).getPropertyValue('--gy'))||60;send({t:'move',id:sel,x:gameX(x),y:Math.max(0,Math.min(2,Math.round((y-gy)/10)))});snd('tap');draw()});
 }
@@ -334,22 +409,21 @@ function bindField(){
 // ───── 전투 연출 ─────
 function playNext(){
   const q=queue.shift();if(!q)return;
-  recordWave(q.w+1);phase="battle";modal="";clearInterval(tickT);clearTimeout(hostT);botT.forEach(clearTimeout);music(battleTrack(q.w));
+  recordWave(q.w+1);phase="battle";modal="";clearTimers();music(battleTrack(q.w));
+  if(ctx.isSolo){if(base.over||base.cleared)clearSave();else saveGame()}
   const S0=E.clone(q.pre),res=E.resolve(S0,q.acts,{frames:true}),fr=res.frames;
-  lastRes=res;
   const SA=E.clone(q.pre);SA.P.forEach((P,p)=>(q.acts[p]||[]).forEach(a=>E.act(SA,p,a)));
   setStage(q.w);
   const ban=bossMessage(q.w)||"⚔️ 웨이브 "+(q.w+1);
   app.innerHTML=`<div class="s2-wrap battle-layout">${hud(SA,SA.P[me],true)}<div class="col1"><div class="s2-field battle" id="s2Field"><div class="s2-prog"><b id="s2Prog"></b></div><div class="s3-flag"></div><div class="s3-portal"></div><div class="s2-ban">${ban}</div></div>
-   <div class="s2-row2" style="grid-template-columns:1fr 1fr 1fr"><button class="s2-btn dark sm" id="s2Spd">⏩ x${speed}</button><button class="s2-btn dark sm" id="s2Skip">⏭ 건너뛰기</button><span class="s2-last" style="align-self:center">생명 ${q.pre.lives}</span></div></div></div>`;
-  const field=app.querySelector("#s2Field"),ue={},ee={},U={};
+   <div class="s2-row2"><button class="s2-btn dark sm" id="s2Spd">⏩ x${speed}</button><button class="s2-btn dark sm" id="s2Skip">⏭ 건너뛰기</button></div></div></div>`;
+  const field=app.querySelector("#s2Field"),ue={},ee={},U={};activeBattleField=field;
   res.units.forEach(u=>{U[u.id]=u;const d=document.createElement("div");d.className="s2-u "+(u.p===me?"mine":"mate");d.style.left=(u.x/100)+"%";d.style.top=`calc(var(--gy) + ${u.y*10}% + ${(u.p*2)}%)`;d.style.zIndex=68+u.y*10+u.p*2;d._x=u.x;d.innerHTML=`<div class="bd" data-k="${unitKey(u)}" style="--dl:${(u.id%7)*-.13}s">${unitImg(u)}<div class="sp"></div></div><i class="hp"><b></b></i>`;field.appendChild(d);ue[u.id]=d});useSheets(field);
-  let f=0;const total=fr.length;snd("wave_start",1);if(q.w%5===4)setTimeout(()=>snd("boss_roar",1),600);
-  const finish=()=>{clearInterval(animT);animT=null;afterBattle(q,res)};
-  if(queue.length>0||!total){setTimeout(finish,50);return}
+  let f=0;const total=fr.length;snd("wave_start",1);if(q.w%5===4)battleDelay(field,()=>snd("boss_roar",1),600);
+  const finish=()=>{clearInterval(animT);animT=null;clearBattleFx();afterBattle(q,res,S0)};
+  if(queue.length>0||!total){animT=setTimeout(finish,50);return}
   const bar=app.querySelector("#s2Prog");
   const tick=()=>{
-    if(f>=total){finish();return}
     const fm=fr[f++];
     fm.u.forEach(([id,hp,al,x])=>{const d=ue[id];if(!d)return;d.classList.toggle("dead",!al);if(x!=null){d.classList.toggle("walk",al&&Math.abs(x-d._x)>5);d._x=x;d.style.left=(x/100)+"%"}const b=d.querySelector(".hp b");if(b)b.style.width=Math.round(hp*100/U[id].mhp)+"%"});
     const seen={};
@@ -357,63 +431,165 @@ function playNext(){
       if(!d._dy){d.classList.toggle("walk",Math.abs(x-d._x)>5);d._x=x;d.style.left=Math.min(98,x/100)+"%";d.querySelector(".hp b").style.width=Math.round(hp*100/mhp)+"%"}});
     Object.keys(ee).forEach(k=>{if(!seen[k]&&!ee[k]._dy){ee[k].remove();delete ee[k]}});
     fm.ev.forEach(e=>doFx(field,U,ue,ee,e));
+    if(fm.ev.some(e=>e[0]===5))updateLives(S0.lives);
     if(bar)bar.style.width=Math.min(100,Math.round(f*100/total))+"%";
+    if(f===total){clearInterval(animT);animT=setTimeout(finish,570/speed)}
   };
-  const run=()=>{clearInterval(animT);animT=setInterval(tick,FRAME_MS/speed)};run();
-  const sk=app.querySelector("#s2Skip");if(sk)sk.onclick=()=>{f=total};
+  const run=()=>{if(f<total){clearInterval(animT);animT=setInterval(tick,FRAME_MS/speed)}};run();
+  const sk=app.querySelector("#s2Skip");if(sk)sk.onclick=finish;
   const sd=app.querySelector("#s2Spd");if(sd)sd.onclick=()=>{speed=speed===1?2:1;sd.textContent="⏩ x"+speed;run()};
 }
-let fxN=0;
-function posOf(field,el){return el?{x:parseFloat(el.style.left)||0,y:(()=>{const r=field.getBoundingClientRect(),e=el.getBoundingClientRect();return Math.max(0,(e.top+e.height*.45-r.top)/r.height*100)})()}:null}
-function addFx(field,cls,p,o={}){
-  if(!p||fxN>60)return;fxN++;const d=document.createElement("div");d.className="fx "+cls;d.style.left=p.x+"%";d.style.top=p.y+"%";if(o.size)d.style.setProperty("--s",o.size+"px");if(o.flip)d.style.transform="translate(-50%,-50%) scaleX(-1)";
-  field.appendChild(d);setTimeout(()=>{d.remove();fxN--},o.life||420);
+let activeBattleField=null;
+const fxNodes=new Set(), fxTimers=new Set();
+const battleActive=field=>activeBattleField===field&&phase==="battle";
+function battleDelay(field,fn,ms){
+  const id=setTimeout(()=>{fxTimers.delete(id);if(battleActive(field))fn()},ms);
+  fxTimers.add(id);
 }
-function dmgNum(field,p,n,cls){
-  if(!p||fxN>60)return;fxN++;const d=document.createElement("div");d.className="dn "+cls;d.textContent=n;d.style.left=(p.x+(Math.random()*4-2))+"%";d.style.top=(p.y-8)+"%";
-  field.appendChild(d);setTimeout(()=>{d.remove();fxN--},800);
+function clearBattleFx(){
+  fxTimers.forEach(clearTimeout);fxTimers.clear();
+  fxNodes.forEach(el=>el.remove());fxNodes.clear();
+  if(!activeBattleField)return;
+  activeBattleField.classList.remove("shake2","s3-impact-shake");
+  activeBattleField.querySelector(".s2-ban")?.remove();
+  activeBattleField.querySelectorAll(".s2-e.dying").forEach(el=>el.remove());
+  activeBattleField.querySelectorAll(".atk,.cast,.hurt,.walk").forEach(el=>el.classList.remove("atk","cast","hurt","walk"));
+  activeBattleField=null;
 }
-function shake(field,big){field.classList.remove("shake","shake2");void field.offsetWidth;field.classList.add(big?"shake2":"shake")}
-function proj(field,a,b,kind,done){
-  if(!a||!b||fxN>60){done&&done();return}fxN++;
-  const d=document.createElement("div");d.className="proj "+kind;d.style.left=a.x+"%";d.style.top=a.y+"%";
-  const ang=Math.atan2((b.y-a.y)*field.clientHeight/100,(b.x-a.x)*field.clientWidth/100);d.style.setProperty("--a",ang+"rad");
-  field.appendChild(d);requestAnimationFrame(()=>{d.style.left=b.x+"%";d.style.top=b.y+"%"});
-  setTimeout(()=>{d.remove();fxN--;done&&done()},230);
+function posOf(field,el){
+  if(!el)return null;
+  const r=field.getBoundingClientRect(),e=el.getBoundingClientRect();
+  return {x:parseFloat(el.style.left)||0,y:(e.top+e.height*.45-r.top)/r.height*100};
 }
-const play=(el,c,ms)=>{if(!el)return;el.classList.remove(c);void el.offsetWidth;el.classList.add(c);setTimeout(()=>el&&el.classList.remove(c),ms||240)};
-function doFx(field,U,ue,ee,[k,i,j,dmg,aoe,crit]){
-  const unitEl=x=>ue[x],enEl=x=>ee[x];
+function effect(field,cls,p,ms,paint,done){
+  if(!p||fxNodes.size>=60){if(done)done();return}
+  const el=document.createElement("div"),duration=ms/speed;
+  el.className=cls;el.style.left=p.x+"%";el.style.top=p.y+"%";
+  el.style.setProperty("--fx-time",duration+"ms");
+  if(paint)paint(el);
+  field.appendChild(el);fxNodes.add(el);
+  battleDelay(field,()=>{el.remove();fxNodes.delete(el);if(done)done()},duration);
+}
+function burst(field,kind,p,size,ms,angle=0){
+  effect(field,"s3-fx "+kind,p,ms,el=>{
+    el.style.setProperty("--fx-size",size+"cqw");el.style.setProperty("--fx-angle",angle+"rad");
+  });
+}
+function dmgNum(field,p,n,cls=""){
+  if(p)effect(field,"dn "+cls,{x:p.x+Math.random()*4-2,y:p.y-8},650,el=>el.textContent=n);
+}
+function shake(field,strong=false){
+  const cls=strong?"shake2":"s3-impact-shake";
+  if(field.classList.contains(cls)||field.classList.contains("shake2"))return;
+  if(strong)field.classList.remove("s3-impact-shake");
+  field.classList.add(cls);
+  battleDelay(field,()=>field.classList.remove(cls),strong?380:170);
+}
+function projectile(field,kind,a,b,size,angle,done){
+  effect(field,"s3-projectile "+kind,a,240,el=>{
+    el.style.setProperty("--fx-size",size+"cqw");el.style.setProperty("--fx-angle",angle+"rad");
+    el.style.setProperty("--fx-x",(b.x-a.x)*field.clientWidth/100+"px");
+    el.style.setProperty("--fx-y",(b.y-a.y)*field.clientHeight/100+"px");
+  },done);
+}
+function play(field,el,cls,ms=240){
+  if(!el||el.classList.contains(cls))return;
+  el.classList.add(cls);
+  battleDelay(field,()=>el.classList.remove(cls),ms/speed);
+}
+const impactKind={sw:"sword",bw:"bow",sh:"shield",st:"arcane",sp:"thrust",hs:"charge",pr:"prism"};
+const projectileKind={bow:"arrow",arcane:"orb",fire:"fireball",holy:"light",javelin:"spear",prism:"rainbow"};
+function attackFx(field,u,a,b,attacker,target,dmg,aoe,crit,pierce){
+  const kind=u.cls==="st"&&u.evo==="a"?"fire":u.cls==="st"&&u.evo==="b"?"holy":u.cls==="sp"&&u.evo==="b"?"javelin":impactKind[u.cls];
+  const magic=["arcane","fire","holy"].includes(kind), ranged=projectileKind[kind], scale=1+u.lv*.035+(u.evo ? .12 : 0);
+  const angle=Math.atan2((b.y-a.y)*field.clientHeight,(b.x-a.x)*field.clientWidth);
+  const strong=crit||dmg>=u.lv*30+30;
+  const impact=()=>{
+    const size=(magic?18+aoe/110:kind==="prism"?10+aoe/250:crit?15:11)*scale;
+    burst(field,kind+(crit?" critical":""),b,size,magic?500:360,angle);
+    if(magic){
+      burst(field,kind+" wave",b,size*1.18,490);
+      snd("fire_boom",.7);
+    }else{
+      if(pierce)burst(field,"piercing",b,size*1.5,290,angle);
+      if(kind==="shield"&&u.evo)burst(field,"aura",b,size*1.3,420);
+      snd(aoe?"fire_boom":ranged?"arrow":"melee_hit",.8,.94+Math.random()*.12);
+    }
+    if(strong)shake(field);
+    if(dmg)dmgNum(field,b,crit?"💥"+dmg:dmg,strong?"big":"");
+    play(field,target,"hurt",220);
+  };
+  if(ranged){
+    play(field,attacker,"cast",260);
+    if(magic)burst(field,kind+" cast-ring",a,13*scale,260);
+    snd(magic||kind==="prism"?"fire_cast":"arrow",.6,.95+Math.random()*.1);
+    projectile(field,ranged,a,b,(magic?10:7)*scale,angle,impact);
+  }else{
+    play(field,attacker,"atk");
+    if(kind==="charge")burst(field,"rush",a,14*scale,320,angle);
+    battleDelay(field,impact,95/speed);
+  }
+}
+function doFx(field,U,ue,ee,[k,i,j,dmg,aoe,crit,pierce]){
   if(k===1){
-    const u=U[i],a=posOf(field,unitEl(i)),b=posOf(field,enEl(j));if(!a||!b)return;
-    const ranged=u.cls==="bw"||u.cls==="st"||(u.cls==="sp"&&u.evo==="b"),mage=u.cls==="st"||u.cls==="pr",fire=u.cls==="st"&&u.evo==="a";
-    const impact=()=>{
-      if(aoe){addFx(field,fire?"fire_burst":"magic_burst",b,{size:fire?96:88});addFx(field,"shock_ring",b,{size:100});snd("fire_boom",.9);if(u.cls==="pr"){addFx(field,"sparkle",b,{size:40});shake(field,false)}}
-      else{addFx(field,"hit_spark",b,{size:crit?70:50});if(!ranged)addFx(field,"slash",b,{size:crit?96:64,flip:u.cls==="hs"});snd(ranged?"arrow":"melee_hit",.8,.94+Math.random()*.12)}
-      if(crit){addFx(field,"shock_ring",b,{size:84});shake(field,false)}
-      if(dmg)dmgNum(field,b,crit?"💥"+dmg:dmg,crit||dmg>=u.lv*30+30?"big":"");
-      const t=enEl(j);play(t,"hurt",220);if(t){t.classList.add("hit");setTimeout(()=>t&&t.classList.remove("hit"),140)}
-    };
-    const el=unitEl(i);if(el){el.classList.add("act");setTimeout(()=>el.classList.remove("act"),140)}
-    if(ranged||mage){play(el,"cast",260);snd(mage?"fire_cast":"arrow",.6,.95+Math.random()*.1);proj(field,a,b,mage?"magic_orb":"arrow",impact)}
-    else{play(el,"atk",240);if(u.cls==="hs"){addFx(field,"death_puff",{x:a.x-2,y:a.y+4},{size:34,life:360})}setTimeout(impact,110)}
+    const a=posOf(field,ue[i]),b=posOf(field,ee[j]);if(a&&b)attackFx(field,U[i],a,b,ue[i],ee[j],dmg,aoe,crit,pierce);
   }else if(k===2){
-    const b=posOf(field,unitEl(j)),a=enEl(i);if(!b)return;
-    play(a,"atk",240);setTimeout(()=>{addFx(field,"hit_spark",b,{size:40});dmgNum(field,b,dmg,"foe");snd("enemy_hit",.55,.9+Math.random()*.2);const t=unitEl(j);play(t,"hurt",220);if(t){t.classList.add("hit");setTimeout(()=>t&&t.classList.remove("hit"),140)}},100);
-  }else if(k===3){
-    const el=enEl(i),p=posOf(field,el);if(!p)return;const big=el.classList.contains("boss");
-    el._dy=1;el.classList.remove("walk");el.classList.add("dying");setTimeout(()=>{el.remove();if(ee[i]===el)delete ee[i]},520);
-    addFx(field,"death_puff",p,{size:big?140:70,life:520});addFx(field,"sparkle",p,{size:30});snd(big?"enemy_die_big":"enemy_die",big?1:.7,.9+Math.random()*.2);if(big){addFx(field,"shock_ring",p,{size:180,life:520});shake(field,true)}
-  }else if(k===4){const el=unitEl(i),p=posOf(field,el);if(el){el.classList.remove("walk");el.classList.add("dying")}if(p){addFx(field,"death_puff",p,{size:60});snd("unit_die",.7)}}
-  else if(k===5){const el=enEl(i);if(el){el._dy=1;el.classList.add("dying");setTimeout(()=>{el.remove();if(ee[i]===el)delete ee[i]},520)}snd("base_hit",1);shake(field,true);if(!field.querySelector(".vig")){const v=document.createElement("div");v.className="vig";field.appendChild(v);setTimeout(()=>v.remove(),500)}dmgNum(field,{x:8,y:60},"-"+(j>=99?"!":j),"base")}
-  else if(k===6){const p=posOf(field,unitEl(j));if(p){play(unitEl(i),"cast",260);addFx(field,"heal",p,{size:56,life:520});dmgNum(field,p,"+"+dmg,"heal");snd("heal",.5)}}
-  else if(k===9){const p=posOf(field,enEl(i));if(p)dmgNum(field,p,dmg,"aoe")}
+    const b=posOf(field,ue[j]);if(!b)return;
+    play(field,ee[i],"atk");battleDelay(field,()=>{
+      burst(field,"foe-hit",b,9,270);dmgNum(field,b,dmg,"foe");
+      snd("enemy_hit",.55,.9+Math.random()*.2);play(field,ue[j],"hurt",220);
+    },100/speed);
+  }else if(k===3||k===5){
+    const el=ee[i],p=posOf(field,el);
+    if(el){
+      el._dy=1;el.classList.remove("walk");el.classList.add("dying");
+      battleDelay(field,()=>{el.remove();if(ee[i]===el)delete ee[i]},520/speed);
+    }
+    if(k===5){
+      snd("base_hit",1);shake(field,true);
+      effect(field,"vig",{x:0,y:0},500);
+      dmgNum(field,{x:8,y:60},"-1","base");
+    }else if(p){
+      const big=el.classList.contains("boss");
+      burst(field,"dust",p,big?30:14,470);
+      snd(big?"enemy_die_big":"enemy_die",big?1:.7,.9+Math.random()*.2);
+      if(big){burst(field,"wave holy",p,36,480);shake(field,true)}
+    }
+  }else if(k===4){
+    const el=ue[i],p=posOf(field,el);
+    if(el){el.classList.remove("walk");el.classList.add("dying")}
+    if(p){burst(field,"dust",p,14,420);snd("unit_die",.7)}
+  }else if(k===6){
+    const a=posOf(field,ue[i]),b=posOf(field,ue[j]);
+    if(a&&b){
+      play(field,ue[i],"cast",260);burst(field,"holy cast-ring",a,13,300);
+      burst(field,"healing",b,20,480);dmgNum(field,b,"+"+dmg,"heal");snd("heal",.5);
+    }
+  }else if(k===7){
+    burst(field,"aura",posOf(field,ue[i]),20,480);
+  }else if(k===9){
+    dmgNum(field,posOf(field,ee[i]),j,"aoe");
+  }
 }
-function afterBattle(q,res){
-  if(res.leaks>0||res.instant){snd("bad");try{FX.vib(200)}catch(e){}}else snd("ok");
-  if(queue.length){playNext();return}
-  if(base.over||base.cleared){phase="end";work=base;draw();showOver(!!base.cleared&&!base.over);return}
-  enterPrep();
+function updateLives(lives){app.querySelector(".s2-hud .lv b").textContent=lives}
+function afterBattle(q,res,S){
+  updateLives(S.lives);
+  if(res.win)snd("ok");
+  else{snd("bad");try{FX.vib(200)}catch(e){}}
+  app.querySelectorAll(".battle-layout button,.battle-layout input").forEach(el=>el.disabled=true);
+  app.querySelector("#s2Timer").textContent="전투 종료";
+  if(S.over||S.cleared){phase="end";showOver(!!S.cleared);return}
+  phase="result";result=res;
+  const title=res.win?`🏆 웨이브 ${q.w+1} 방어 성공!`:`💥 ${res.timedOut?"시간이 다 됐어요":"성이 뚫렸어요"} · ♥ -1 (남은 ${S.lives})`;
+  app.insertAdjacentHTML("beforeend",`<div class="s2-modal" id="s3BattleResult" role="dialog" aria-modal="true" aria-labelledby="s3ResultTitle"><div class="s2-sheet s3-result"><h3 id="s3ResultTitle">${title}</h3>${res.win?autoControl():""}<div class="s2-row2"><button class="s2-btn green sm" id="s3Continue">${res.win?"다음 웨이브":"다시 도전"}</button><button class="s2-btn dark sm" id="s3Lobby">로비로</button></div></div></div>`);
+  app.querySelector("#s3Continue").onclick=continueResult;
+  app.querySelector("#s3Lobby").onclick=()=>{leaveGame();PKUI.setup()};
+  syncAuto();
+}
+function continueResult(){
+  if(!ctx||phase!=="result")return;
+  clearAuto();result=null;
+  if(queue.length)playNext();else enterPrep();
 }
 function showOver(win=false){
   if(shownOver)return;shownOver=true;if(ctx.isSolo)clearSave();
@@ -423,7 +599,7 @@ function showOver(win=false){
     if(ctx!==session)return;
     music(null);snd(win?"victory":"defeat");if(win)try{FX.confetti()}catch(e){}
     app.insertAdjacentHTML("beforeend",`<div class="s2-modal"><div class="s2-sheet s3-result"><h3>${win?"🏆 100웨이브 돌파! 던전의 끝에 도달했어요":"💀 성이 무너졌어요…"}</h3><p>웨이브 ${reached}까지 · 남은 생명 ${lives}</p><p>${bestLabel()}</p><button class="s2-btn dark sm" id="s3End">확인</button></div></div>`);
-    app.querySelector("#s3End").onclick=()=>{if(!session.isSolo)session.leave();stop();PKUI.setup()};
+    app.querySelector("#s3End").onclick=()=>{leaveGame();PKUI.setup()};
   },800);
 }
 })();

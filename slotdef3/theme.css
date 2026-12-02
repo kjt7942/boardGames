@@ -96,23 +96,7 @@ button.s2-card:disabled{opacity:.5;filter:grayscale(.6)}
 .s2-last{font-size:12.5px;opacity:.8;text-align:center}
 .s2-prog{position:absolute;left:8px;right:8px;top:6px;height:8px;background:#0009;border-radius:4px;overflow:hidden;z-index:7}
 .s2-prog b{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd24d,#ff8a3d)}
-.s2-field.shake{animation:shk .22s linear}.s2-field.shake2{animation:shk2 .38s linear}
-@keyframes shk{0%,100%{transform:translate(0)}25%{transform:translate(-3px,2px)}50%{transform:translate(3px,-2px)}75%{transform:translate(-2px,-2px)}}
 @keyframes shk2{0%,100%{transform:translate(0)}15%{transform:translate(-7px,4px)}30%{transform:translate(6px,-5px)}45%{transform:translate(-5px,-4px)}60%{transform:translate(5px,4px)}80%{transform:translate(-3px,2px)}}
-/* 전투 이펙트 (슬롯 디펜스 1의 이펙트 이미지를 공유) */
-.fx{position:absolute;--s:64px;width:var(--s);height:var(--s);transform:translate(-50%,-50%);pointer-events:none;z-index:6;background-size:400% 100%;background-repeat:no-repeat}
-.fx.slash{background-image:url("../slotdef/img/fx/slash.webp");animation:fx4 .32s linear forwards}
-.fx.hit_spark{background-image:url("../slotdef/img/fx/hit_spark.webp");animation:fx4 .28s linear forwards}
-.fx.fire_burst{background-image:url("../slotdef/img/fx/fire_burst.webp");animation:fx4 .42s linear forwards}
-.fx.heal{background-image:url("../slotdef/img/fx/heal.webp");animation:fx4 .5s linear forwards}
-.fx.death_puff{background-image:url("../slotdef/img/fx/death_puff.webp");animation:fx4 .5s linear forwards}
-.fx.shock_ring{mix-blend-mode:screen;background-image:url("../slotdef/img/fx/shock_ring.webp");animation:fx4 .45s linear forwards}
-.fx.magic_burst{background-image:url("../slotdef/img/fx/magic_burst.webp");animation:fx4 .5s linear forwards}
-.fx.sparkle{background-image:url("../slotdef/img/fx/sparkle.webp");background-size:100% 100%;animation:spk .5s ease-out forwards}
-@keyframes fx4{0%,24.9%{background-position:0 0}25%,49.9%{background-position:33.333% 0}50%,74.9%{background-position:66.666% 0}75%,100%{background-position:100% 0;opacity:0}}
-@keyframes spk{from{transform:translate(-50%,-50%) scale(.3) rotate(0)}to{transform:translate(-50%,-90%) scale(1.3) rotate(90deg);opacity:0}}
-.proj{position:absolute;width:34px;height:34px;transform:translate(-50%,-50%) rotate(var(--a,0rad));pointer-events:none;z-index:5;background:center/contain no-repeat;transition:left .22s linear,top .22s linear;filter:drop-shadow(0 0 6px #fff8)}
-.proj.arrow{background-image:url("../slotdef/img/fx/arrow.webp")}.proj.magic_orb{background-image:url("../slotdef/img/fx/magic_orb.webp")}.proj.fireball{background-image:url("../slotdef/img/fx/fireball.webp");width:42px;height:42px}
 .dn{position:absolute;z-index:8;transform:translate(-50%,0);font-weight:900;font-size:clamp(12px,3.4vw,17px);color:#fff;text-shadow:0 0 3px #000,0 2px 0 #000,2px 0 0 #000,-2px 0 0 #000;pointer-events:none;animation:dn .8s ease-out forwards}
 .dn.big{font-size:clamp(18px,5vw,26px);color:#ffe27a}.dn.foe{color:#ff8f8f}.dn.heal{color:#8dffb4}.dn.aoe{font-size:clamp(10px,2.8vw,14px);opacity:.9}.dn.base{color:#ff5a5a;font-size:clamp(22px,6vw,34px)}
 @keyframes dn{0%{opacity:0;transform:translate(-50%,6px) scale(.6)}15%{opacity:1;transform:translate(-50%,-4px) scale(1.25)}100%{opacity:0;transform:translate(-50%,-34px) scale(1)}}
@@ -128,7 +112,7 @@ button.s2-card:disabled{opacity:.5;filter:grayscale(.6)}
   .s2-field,.s2-field.prep,.s2-field.battle{aspect-ratio:16/9;background-image:url("img/bg_field.webp"),linear-gradient(#e9885a,#4b7a3a)}
   .s2-modal{align-items:center}.s2-sheet{border-radius:18px;max-width:640px}
 }
-@media(prefers-reduced-motion:reduce){.s2-field.shake,.s2-field.shake2,.s2-cell.spinning img,.s2-cell.land,.s2-cell.win{animation:none}}
+@media(prefers-reduced-motion:reduce){.s2-cell.spinning img,.s2-cell.land,.s2-cell.win{animation:none}}
 
 /* 병사·적 모션 */
 .s2-u .bd,.s2-e .bd{width:100%;height:100%;transform-origin:50% 100%;animation:idle 1s ease-in-out infinite alternate;animation-delay:var(--dl,0s)}
@@ -313,10 +297,14 @@ body.s2.bg-game #bigmsg{display:none}
 .s2-stage .s2-hud{position:absolute;left:1%;top:.34%;width:98%;height:7.78%;display:block!important;z-index:10}
 .s2-stage .s2-chips4,.s2-stage .s2-chips2{position:absolute;left:0;width:100%;display:grid;gap:.5cqw}
 .s2-stage .s2-chips4{top:0;height:46%;grid-template-columns:repeat(4,1fr)}
-.s2-stage .s2-chips2{top:55%;height:42%;grid-template-columns:1fr 1fr}
+.s2-stage .s2-chips2{top:55%;height:42%;grid-template-columns:1.35fr .9fr 1fr}
 .s2-stage .chip,.s2-stage .chipw{min-height:0;padding:0;font-size:4cqw;gap:1cqw;background:url("img/ui3/hud_chip.webp") center/100% 100% no-repeat}
 .s2-stage .chipw{font-size:3.7cqw;background-image:url("img/ui3/hud_chip_wide.webp")}
 .s2-stage .chip img,.s2-stage .chipw img{width:6cqw;height:6cqw}
+.s2-stage .s3-auto{display:flex;align-items:center;justify-content:center;gap:1cqw;cursor:pointer;white-space:nowrap;font-size:3.3cqw;color:#fff1d6}
+.s2-stage .s2-chips2 .s3-auto{border-radius:1cqw;background:#291b32}
+.s2-stage .s3-auto input{appearance:auto;accent-color:#ffd68e;width:4.1cqw;height:4.1cqw;flex:none;margin:0;cursor:pointer}
+.s2-stage .s3-result .s3-auto{align-self:flex-start;min-height:9cqw}
 .s2-stage .s2-cab{position:absolute;left:1.8519%;top:10.0427%;width:96.2963%;height:45.0855%;max-width:none;aspect-ratio:auto;margin:0;background:url("img/ui3/cabinet.webp") center/100% 100% no-repeat;z-index:2}
 .s2-stage .s2-grid{left:21.1538%;top:29.8578%;width:57.8846%;height:52.6066%;gap:0;z-index:-1}
 .s2-stage .s2-cell{border-radius:0;background-color:#ecd8ab}
@@ -435,6 +423,123 @@ body.s2 #bgMenuBtn{top:max(calc(var(--vh,100dvh) * .082),env(safe-area-inset-top
 .s2-stage .s3-unit-chip img,.s2-stage .s3-unit-chip .emo{height:100%;width:auto;aspect-ratio:1;object-fit:contain;font-size:4cqw}
 .s2-stage .s3-unit-chip.selected{outline:2px solid #ffdf65;background:#76532a}
 @media(prefers-reduced-motion:reduce){.s2-stage .s3-stage-fade,.s2-stage .s2-field.battle,.s2-stage .s2-field.prep .s2-u.mine.sel{animation:none;transition:none}}
+
+.s3-fx,.s3-projectile{position:absolute;z-index:205;pointer-events:none;width:var(--fx-size);height:var(--fx-size);transform:translate(-50%,-50%);background-position:center;background-repeat:no-repeat}
+.s3-fx{background-size:contain;animation:s3-fx-pop var(--fx-time) ease-out both}
+.s3-fx.arcane,.s3-projectile.orb{--glow:#ba67ff;--hot:#f3daff}
+.s3-fx.fire,.s3-projectile.fireball{--glow:#ff6021;--hot:#fff0a4}
+.s3-fx.holy,.s3-fx.aura,.s3-fx.healing,.s3-projectile.light{--glow:#ffb23c;--hot:#fff6bb}
+.s3-fx.arcane:not(.cast-ring,.wave),.s3-fx.fire:not(.cast-ring,.wave),.s3-fx.holy:not(.cast-ring,.wave){
+  background:radial-gradient(circle,#fff 4%,var(--hot) 12%,var(--glow) 29%,transparent 67%);
+}
+.s3-fx.fire:not(.cast-ring,.wave){
+  height:calc(var(--fx-size) * 1.35);
+  background:radial-gradient(ellipse at 50% 58%,#fff4bb 6%,#ffb13d 20%,#f54518 39%,transparent 67%);
+}
+.s3-fx.arcane:not(.cast-ring,.wave)::before,.s3-fx.fire:not(.cast-ring,.wave)::before{
+  content:"";position:absolute;inset:0;opacity:.8;mix-blend-mode:screen;
+  background:url("../slotdef/img/fx/magic_burst.webp") 66.67% center/400% 100% no-repeat;
+}
+.s3-fx.fire:not(.cast-ring,.wave)::before{background-image:url("../slotdef/img/fx/fire_burst.webp")}
+.s3-fx.arcane:not(.cast-ring,.wave)::after,.s3-fx.fire:not(.cast-ring,.wave)::after,.s3-fx.holy:not(.cast-ring,.wave)::after{
+  content:"";position:absolute;inset:-12%;opacity:.87;
+  background:
+    radial-gradient(circle at 18% 36%,var(--hot) 0 1.7%,transparent 3%),
+    radial-gradient(circle at 71% 11%,var(--glow) 0 2.1%,transparent 4%),
+    radial-gradient(circle at 77% 73%,var(--hot) 0 1.4%,transparent 3%),
+    radial-gradient(circle at 39% 86%,var(--glow) 0 1.7%,transparent 3%),
+    radial-gradient(circle at 92% 40%,var(--hot) 0 1.9%,transparent 4%);
+}
+.s3-fx.wave,.s3-fx.aura,.s3-fx.cast-ring{
+  box-sizing:border-box;border:.55cqw solid var(--hot,#e2f1ff);border-radius:50%;
+  box-shadow:0 0 1.5cqw var(--glow,#8abdff),inset 0 0 1.5cqw var(--glow,#8abdff);
+  animation-name:s3-fx-ring;
+}
+.s3-fx.cast-ring{border-style:double;background:radial-gradient(circle,var(--hot) 1%,var(--glow) 18%,transparent 65%);animation-name:s3-fx-cast}
+.s3-fx.healing{
+  background:linear-gradient(var(--hot),var(--hot)) center/12% 52% no-repeat,linear-gradient(var(--hot),var(--hot)) center/52% 12% no-repeat,radial-gradient(circle,var(--glow),transparent 68%);
+}
+.s3-fx.sword{
+  border-radius:50%;border-bottom:1.2cqw solid #fff0b6;box-shadow:0 1.5cqw 1.3cqw -.55cqw #ffaa40;
+  --rotation:-.65rad;animation-name:s3-fx-cut;
+}
+.s3-fx.sword.critical::before,.s3-fx.sword.critical::after{
+  content:"";position:absolute;inset:47% -21%;
+  background:linear-gradient(90deg,transparent,#ffbf55 24%,#fff 50%,#ffbf55 76%,transparent);
+  transform:rotate(42deg);
+}
+.s3-fx.sword.critical::after{transform:rotate(-42deg)}
+.s3-fx.bow,.s3-fx.javelin,.s3-fx.foe-hit{
+  background:radial-gradient(circle at 50% 50%,#fff 0 9%,#ffdb9e 13%,transparent 24%),
+    radial-gradient(circle at 27% 22%,#ffebbb 0 4%,transparent 8%),
+    radial-gradient(circle at 35% 77%,#ffc581 0 4%,transparent 8%),
+    radial-gradient(circle at 73% 37%,#fff7ca 0 4%,transparent 8%);
+}
+.s3-fx.thrust,.s3-fx.piercing{
+  height:calc(var(--fx-size) * .26);width:calc(var(--fx-size) * 1.65);
+  background:linear-gradient(90deg,transparent,#a9d7ff 35%,#fff 55%,transparent);
+  clip-path:polygon(0 48%,77% 20%,100% 50%,77% 80%,0 52%);
+  animation-name:s3-fx-cut;
+}
+.s3-fx.shield{
+  border-radius:50%;border:.85cqw solid #caf9ff;box-shadow:0 0 1.5cqw #79b9ff,inset 0 0 2.8cqw #8cd5ffa6;
+  animation-name:s3-fx-ring;
+}
+.s3-fx.rush,.s3-fx.charge,.s3-fx.dust{
+  background:radial-gradient(ellipse,#ffe3b7 7%,#cba784a8 34%,transparent 71%);
+}
+.s3-fx.rush{height:calc(var(--fx-size) * .35);width:calc(var(--fx-size) * 1.7);animation-name:s3-fx-cut}
+.s3-fx.prism{
+  border-radius:50%;background:conic-gradient(#ff648a,#fff77b,#80ff89,#76eaff,#ac8aff,#ff648a);mask-image:radial-gradient(circle,#000 7%,#000a 30%,transparent 69%);
+}
+.s3-projectile{
+  z-index:206;
+  animation:s3-fx-travel var(--fx-time) linear both;
+  background-size:contain;
+}
+.s3-projectile.arrow{background-image:url("../slotdef/img/fx/arrow.webp");filter:drop-shadow(0 0 .8cqw #ffd17e)}
+.s3-projectile.orb,.s3-projectile.fireball,.s3-projectile.light,.s3-projectile.rainbow{
+  border-radius:50%;background-image:radial-gradient(circle at 59% 50%,#fff 5%,var(--hot) 13%,var(--glow) 32%,transparent 67%);
+}
+.s3-projectile.fireball{background-image:url("../slotdef/img/fx/fireball.webp"),radial-gradient(circle,#fff2b3,#ff5a27 38%,transparent 69%)}
+.s3-projectile.rainbow{--hot:#fff8ee;--glow:#ad7fff}
+.s3-projectile.spear{height:calc(var(--fx-size) * .25);width:calc(var(--fx-size) * 1.45);background:linear-gradient(90deg,#785033,#e9f2ff 80%,#fff);clip-path:polygon(0 37%,77% 37%,77% 0,100% 50%,77% 100%,77% 63%,0 63%)}
+.s3-projectile:not(.spear)::before{
+  content:"";position:absolute;left:-55%;top:37%;width:115%;height:26%;border-radius:50%;
+  background:linear-gradient(90deg,transparent,var(--glow,#ffdb80) 72%,var(--hot,#fff9d2));
+}
+.s3-projectile.rainbow::before{background:linear-gradient(90deg,transparent,#ff6389,#ffe767,#75efd8,#a183ff)}
+.s2-stage .s2-field .dn{z-index:207;animation-duration:var(--fx-time,.65s)}
+.s2-stage .s2-field .vig{z-index:208;animation-duration:var(--fx-time,.5s)}
+.s2-stage .s2-field.s3-impact-shake{animation:s3-impact-shake 170ms ease-out}
+.s2-stage .s2-field.shake2{animation:shk2 .38s linear}
+@keyframes s3-fx-pop{
+  0%{opacity:.8;transform:translate(-50%,-50%) scale(.42)}
+  22%{opacity:.92;transform:translate(-50%,-50%) scale(.85)}
+  100%{opacity:0;transform:translate(-50%,-50%) scale(1.2)}
+}
+@keyframes s3-fx-ring{
+  from{opacity:.82;transform:translate(-50%,-50%) scale(.32)}
+  to{opacity:0;transform:translate(-50%,-50%) scale(1.1)}
+}
+@keyframes s3-fx-cast{
+  from{opacity:.78;transform:translate(-50%,-50%) scale(1)}
+  to{opacity:.2;transform:translate(-50%,-50%) scale(.35)}
+}
+@keyframes s3-fx-cut{
+  from{opacity:.9;transform:translate(-50%,-50%) rotate(calc(var(--fx-angle) + var(--rotation,0rad))) scale(.55)}
+  to{opacity:0;transform:translate(-50%,-50%) rotate(var(--fx-angle)) scale(1.25)}
+}
+@keyframes s3-fx-travel{
+  from{transform:translate(-50%,-50%) rotate(var(--fx-angle))}
+  to{transform:translate(-50%,-50%) translate(var(--fx-x),var(--fx-y)) rotate(var(--fx-angle))}
+}
+@keyframes s3-impact-shake{35%{transform:translateX(2px)}65%{transform:translateX(-2px)}}
+@media(prefers-reduced-motion:reduce){
+  .s2-stage .s3-fx{animation:none!important;opacity:.38}
+  .s2-stage .s3-projectile,.s2-stage .s2-field .vig,.s2-stage .s2-field .dn{visibility:hidden}
+  .s2-stage .s2-field.s3-impact-shake,.s2-stage .s2-field.shake2{animation:none!important}
+}
 
 /* Keep the deployment surface and the soldier list in separate bands. */
 .s2-stage .s2-field.prep{height:20.5%}

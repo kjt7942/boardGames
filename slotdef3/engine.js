@@ -55,7 +55,7 @@
     horseshoe: { name: "편자", d: "줄이 맞을 때마다 골드 +30" },
     banner: { name: "군기", d: "내 모든 유닛 공격력 +12%" },
     anvil: { name: "모루", d: "새로 소환된 유닛 체력 +20%" },
-    gemstone: { name: "보석 원석", d: "웨이브가 끝날 때마다 다이아 +1" },
+    gemstone: { name: "보석 원석", d: "웨이브를 방어할 때마다 다이아 +1" },
     skull_coin: { name: "해골 금화", d: "웨이브 시작마다 골드 +45" },
     compass: { name: "나침반", d: "유닛 보유 한도 +1" }
   };
@@ -178,7 +178,7 @@
 
   function newPlayer() { return { gold: 450, gem: 1, nextUnit: 0, grid: [0, 1, 2, 3, 0, 1, 2, 3, 0], army: [], cores: [], items: [], nudge: 0, spins: 0, last: -1, offer: null, rer: 0, train: Object.fromEntries(CLS.map(c => [c, 0])), srer: 0, shop: [], bought: [], log: [] }; }
   function setup(np, seed) {
-    const S = { np, seed, w: 0, lives: 4 + np, maxLives: 4 + np, over: 0, cleared: 0, uid: 1, P: [], hist: [] };
+    const S = { np, seed, w: 0, turn: 0, tries: 0, lives: 4 + np, maxLives: 4 + np, over: 0, cleared: 0, uid: 1, P: [], hist: [] };
     for (let p = 0; p < np; p++) S.P.push(newPlayer());
     for (let p = 0; p < np; p++) { S.P[p].grid = rollGrid(S, p, 0, 0); addUnit(S, p, "sw"); addUnit(S, p, "bw"); }
     startWave(S);
@@ -197,29 +197,32 @@
   const freeSpins = P => (hasCore(P, "dice") ? 1 : 0) + itemSum(P, "free");
   const nudgeMax = P => 1 + (hasCore(P, "hourglass") ? 1 : 0);
   function activeCls(w) { return w < 2 ? 4 : w < 4 ? 5 : 6; }
+  const prepSeed = S => S.seed ^ Math.imul(S.tries, 0x9e3779b1);
 
   function startWave(S) {
-    const w = S.w;
+    const w = S.w, retry = S.tries > 0;
     S.P.forEach((P, p) => {
       P.nudge = 0; P.spins = 0;
-      if (hasCore(P, "skull_coin")) P.gold += 45;
+      if (!retry && hasCore(P, "skull_coin")) P.gold += 45;
+      if (retry) P.grid = rollGrid(S, p, w, 0);
       P.srer = 0; rollShop(S, p);
-      P.rer = 0; P.offer = CORE_WAVES.includes(w + 1) && P.cores.length < CORE_IDS.length ? coreOffer(S, p, 0) : null;
+      const offer = retry ? P.offer : CORE_WAVES.includes(w + 1) && P.cores.length < CORE_IDS.length;
+      P.rer = 0; P.offer = offer ? coreOffer(S, p, 0) : null;
     });
   }
   function rollShop(S, p) {
-    const P = S.P[p], r = rngOf(S.seed, 300 + S.w, p, P.srer);
+    const P = S.P[p], r = rngOf(prepSeed(S), 300 + S.w, p, P.srer);
     const pool = ITEM_IDS.filter(id => !itemMaxed(P, id));
     P.shop = []; P.bought = [];
     while (P.shop.length < 5 && pool.length) P.shop.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
   }
   function coreOffer(S, p, n) {
-    const P = S.P[p], r = rngOf(S.seed, 500 + S.w, p, n), pool = CORE_IDS.filter(c => !hasCore(P, c)), o = [];
+    const P = S.P[p], r = rngOf(prepSeed(S), 500 + S.w, p, n), pool = CORE_IDS.filter(c => !hasCore(P, c)), o = [];
     while (o.length < 3 && pool.length) o.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
     return o;
   }
   function rollGrid(S, p, w, n) {
-    const P = S.P[p], r = rngOf(S.seed, 100 + w, p, n), ac = activeCls(w), wts = [];
+    const P = S.P[p], r = rngOf(prepSeed(S), 100 + w, p, n), ac = activeCls(w), wts = [];
     for (let c = 0; c < ac; c++) wts.push(10);
     if (hasCore(P, "crown")) { const cnt = {}; P.army.forEach(u => { cnt[u.cls] = (cnt[u.cls] || 0) + 1; }); let best = -1, bc = 0; for (let c = 0; c < ac; c++) { const k = cnt[CLS[c]] || 0; if (k > bc) { bc = k; best = c; } } if (best >= 0) wts[best] += 8; }
     wts[WILD] = 2 + (hasCore(P, "clover") ? 4 : 0);
@@ -253,13 +256,20 @@
     const P = S.P[p], cap = capOf(P);
     if (P.army.length >= cap) { // 가득 차면 같은 클래스(없으면 가장 낮은 레벨)에 자동 흡수
       let t = P.army.filter(u => u.cls === (prism ? "pr" : cls) && u.lv < maxLvOf(u)).sort((a, b) => b.lv - a.lv)[0] || P.army.filter(u => u.lv < maxLvOf(u)).sort((a, b) => a.lv - b.lv)[0];
-      if (t) { t.lv = Math.min(maxLvOf(t), t.lv + 1); return { auto: t.id }; }
+      if (t) { t.lv = Math.min(maxLvOf(t), t.lv + 1); const got = inherit(t, [traitOf({ cls: prism ? "pr" : cls })]); return { auto: t.id, tr: got }; }
       P.gold += 50; return { full: 1, refund: 50 };
     }
     const idx = P.army.filter(u => u.cls === (prism ? "pr" : cls)).length;
     const u = newUnit(S, P, cls, p, idx, prism); P.army.push(u); return { id: u.id };
   }
   function traitOf(u) { return (u.cls === "pr" ? PRISM : CLASSES[u.cls]).trait; }
+
+  // 흡수(직접·자동) 공통: 열린 슬롯에 아직 없는 특성을 채우고, 새로 얻은 것을 돌려준다.
+  function inherit(B, traits) {
+    const got = [];
+    traits.forEach(x => { if (B.tr.length < B.lv - 1 && B.tr.indexOf(x) < 0 && x !== traitOf(B)) { B.tr.push(x); got.push(x); } });
+    return got;
+  }
 
   function act(S, p, a) {
     const P = S.P[p]; if (S.over || S.cleared) return { err: "over" };
@@ -285,7 +295,7 @@
         if (B.lv >= maxLvOf(B)) return { err: "max" };
         const gain = Math.min(A.lv, maxLvOf(B) - B.lv);
         B.lv += gain;
-        [traitOf(A)].concat(A.tr || []).forEach(x => { if (B.tr.length < B.lv - 1 && B.tr.indexOf(x) < 0 && x !== traitOf(B)) B.tr.push(x); });
+        inherit(B, [traitOf(A)].concat(A.tr || []));
         P.army.splice(P.army.indexOf(A), 1);
         return { ok: 1, gain };
       }
@@ -414,8 +424,7 @@
   }
   function fight(S, withFrames) {
     const units = buildUnits(S), wave = waveFor(S), E = [], frames = [], init = units.map(u => ({ id: u.id, p: u.p, cls: u.cls, evo: u.evo, lv: u.lv, x: u.x, y: u.y, mhp: u.mhp }));
-    const finalWave = S.w === WAVES_N - 1;
-    let spawn = 0, summons = 0, leaks = 0, instant = 0, kills = 0, t = 0, ev = [], finalBossDefeated = false;
+    let spawn = 0, summons = 0, leaks = 0, kills = 0, t = 0, ev = [];
     function captureFrame() {
       const finished = new Set(ev.filter(v => v[0] === 3 || v[0] === 5).map(v => v[1]));
       frames.push({
@@ -431,7 +440,7 @@
       const d = ENEMIES[w.id], hp = Math.round(d.hp * w.hpm / 100);
       const ability = i < wave.length ? d.ability : undefined;
       E.push({ i, id: w.id, x, hp, mhp: hp, atk: Math.floor(d.atk * (w.attackPct || 100) / 100) + w.attackBonus, def: d.def, spd: d.spd, rng: d.rng, mv: d.mv,
-        cd: 4, alive: 1, leak: d.leak, ability, shield: ability === "shield" ? Math.floor(hp * 8 / 100) : 0,
+        cd: 4, alive: 1, ability, shield: ability === "shield" ? Math.floor(hp * 8 / 100) : 0,
         age: 0, hits: 0, summons: 0 });
     }
     function hitEnemy(e, damage) {
@@ -443,7 +452,6 @@
     function killEnemy(e, damage) {
       if (e.hp > 0) return;
       e.alive = 0; kills++;
-      if (finalWave && e.leak === 99) finalBossDefeated = true;
       if (withFrames) ev.push([3, e.i, damage]);
     }
     function enemyAttack(e, u, atk) {
@@ -469,8 +477,8 @@
         if (!u.alive) continue;
         // 이동: 근접은 적에게 붙고, 원거리는 사거리 안쪽까지 전진해서 (근접 뒤에서) 싸운다
         { let ne = null, nd = 1e9; for (const e of E) if (e.alive && e.x > u.x - 200) { const d = e.x - u.x; if (d < nd) { nd = d; ne = e; } }
-          const stop = u.rng <= 1500 ? u.rng - 50 : Math.min(u.rng - 300, 2100);
-          if (ne && nd > stop && u.x < 9500) u.x += Math.min(40, nd - stop); }
+          const ranged = u.rng > 1500, stop = u.rng - (ranged ? 100 : 50);
+          if (ne && nd > (ranged ? u.rng : stop) && u.x < 9500) u.x += Math.min(40, nd - stop); }
         if (u.cd > 0) { u.cd--; continue; }
         if (u.heal) {
           let tg = null, br = 101;
@@ -487,16 +495,21 @@
         hit.forEach((e, k) => {
           const d = hitEnemy(e, k === 0 ? dm : Math.max(1, Math.round(dm * 6 / 10)));
           if (withFrames) {
-            if (k === 0) ev.push([1, u.id, e.i, d, aoe ? 1 : 0, crit]); else ev.push([9, e.i, d]);
+            if (k === 0) ev.push([1, u.id, e.i, d, aoe, crit, !aoe && hit.length > 1]); else ev.push([9, e.i, d]);
           }
           killEnemy(e, d);
         });
         u.cd = u.spd;
-        if (u.aura) { for (const o of units) if (o.alive && o !== u && o.hp < o.mhp && Math.abs(o.x - u.x) <= 2000) { const am = Math.max(2, Math.round(o.mhp * 3 / 100)); o.hp = Math.min(o.mhp, o.hp + am); } }
+        if (u.aura) {
+          let healed = false;
+          for (const o of units) if (o.alive && o !== u && o.hp < o.mhp && Math.abs(o.x - u.x) <= 2000) {
+            const am = Math.max(2, Math.round(o.mhp * 3 / 100)); o.hp = Math.min(o.mhp, o.hp + am); healed = true;
+          }
+          if (withFrames && healed) ev.push([7, u.id]);
+        }
       }
       // 적 행동
       for (const e of E) {
-        if (finalBossDefeated || (finalWave && leaks >= S.lives)) break;
         if (!e.alive) continue;
         e.age++;
         if (e.ability === "regen" && e.age % 12 === 0) e.hp = Math.min(e.mhp, e.hp + Math.max(1, Math.floor(e.mhp / 100)));
@@ -524,20 +537,19 @@
           }
         } else {
           e.x -= e.mv;
-          if (e.x <= 0) { e.alive = 0; if (e.leak >= 99) instant = 1; else leaks += e.leak; if (withFrames) ev.push([5, e.i, e.leak]); }
+          if (e.x <= 0) {
+            e.alive = 0; leaks = 1;
+            if (withFrames) ev.push([5, e.i]);
+            break;
+          }
         }
       }
       if (withFrames && t % 2 === 0) captureFrame();
-      if (spawn >= wave.length && !E.some(e => e.alive)) break;
-      if (instant || finalBossDefeated || (finalWave && leaks >= S.lives)) break;
+      if (leaks || (spawn >= wave.length && !E.some(e => e.alive))) break;
     }
-    if (!finalBossDefeated) {
-      for (const e of E) if (e.alive) {
-        if (e.leak >= 99) instant = 1; else leaks += e.leak;
-      }
-    }
-    if (withFrames && ev.length) captureFrame();
-    return { units: init, leaks, instant, kills, timedOut: t > TICK_MAX, total: wave.length + summons, ticks: wave.length ? Math.min(t, TICK_MAX) : 0, frames, deaths: units.filter(u => !u.alive).length };
+    if (withFrames && t <= TICK_MAX && t % 2 !== 0) captureFrame();
+    const timedOut = t > TICK_MAX;
+    return { units: init, win: !leaks && !timedOut, leaks, kills, timedOut, total: wave.length + summons, ticks: wave.length ? Math.min(t, TICK_MAX) : 0, frames, deaths: units.filter(u => !u.alive).length };
   }
 
   function resolve(S, acts, opts) {
@@ -545,20 +557,26 @@
     acts = acts || [];
     S.P.forEach((P, p) => { (acts[p] || []).forEach(a => act(S, p, a)); });
     const res = fight(S, opts && opts.frames), wv = waveSpec(S.w);
-    S.lives -= res.leaks;
-    res.type = wv.t; res.wave = S.w;
-    if (res.instant || S.lives <= 0) { S.over = -1; S.lives = Math.max(0, S.lives); }
-    else if (S.w === WAVES_N - 1) S.cleared = 1;
-    if (!S.over) {
-      S.P.forEach(P => {
-        let g = 150 + 30 * Math.min(S.w, 19) + 36 * Math.max(0, S.w - 19); g += Math.floor(g * itemSum(P, "bonus") / 100); P.gold += g;
+    res.type = wv.t; res.wave = S.w; res.turn = S.turn;
+    S.P.forEach(P => {
+      let g = 150 + 30 * Math.min(S.w, 19) + 36 * Math.max(0, S.w - 19); g += Math.floor(g * itemSum(P, "bonus") / 100);
+      P.rewardGold = res.win ? g : Math.floor(g / 2);
+      P.gold += P.rewardGold;
+      if (res.win) {
         if (S.w > 0 && S.w % 2 === 0) P.gem++; if (hasCore(P, "gemstone")) P.gem++;
-        P.rewardGold = g;
-      });
+      }
+    });
+    S.turn++;
+    if (res.win) {
       S.w++;
-      if (!S.cleared) startWave(S);
+      S.tries = 0;
+      if (S.w === WAVES_N) S.cleared = 1;
+    } else {
+      S.tries++;
+      if (--S.lives === 0) S.over = -1;
     }
-    S.hist.push({ w: res.wave, leaks: res.leaks, kills: res.kills });
+    if (!S.over && !S.cleared) startWave(S);
+    S.hist.push({ w: res.wave, win: res.win, leaks: res.leaks, kills: res.kills });
     return res;
   }
 

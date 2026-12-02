@@ -147,15 +147,16 @@ function play(np, seed, plan, stats, captures) {
   const S = E.setup(np, seed), log = [];
   let reached = 0;
   while (!S.over && !S.cleared) {
-    const w = S.w, actions = S.P.map((_, p) => plan(S, p));
+    const w = S.w, retry = S.tries > 0, actions = S.P.map((_, p) => plan(S, p));
     if (captures) log.push(actions);
     const lives = S.lives, start = performance.now();
     const result = E.resolve(S, actions);
     stats.times.push(performance.now() - start);
     const row = stats.waves[w];
     row.entered++;
-    row.survived += S.over ? 0 : 1;
-    row.loss += result.instant ? lives : lives - S.lives;
+    row.wins += Number(result.win);
+    row.retries += Number(retry);
+    row.loss += lives - S.lives;
     row.timedOut += Number(result.timedOut);
     stats.maxEnemies = Math.max(stats.maxEnemies, result.total);
     reached = w + 1;
@@ -174,13 +175,20 @@ function checkReplay({ S, log }) {
   let lastPrep;
   for (const [i, actions] of log.entries()) {
     const prep = E.clone(states[0]);
-    actions.forEach((as, p) => as.forEach(a => assert.ok(!E.act(prep, p, a).err, JSON.stringify({ w: i + 1, p, a }))));
+    const w = prep.w;
+    assert.equal(prep.turn, i);
+    actions.forEach((as, p) => as.forEach(a => assert.ok(!E.act(prep, p, a).err, JSON.stringify({ turn: i, w: w + 1, p, a }))));
     if (i === log.length - 1) lastPrep = prep;
     const first = E.resolve(states[0], actions, { frames: true });
+    assert.equal(first.turn, i);
+    assert.equal(first.wave, w);
+    assert.equal(states[0].w, w + Number(first.win));
+    assert.equal(states[0].lives, prep.lives - Number(!first.win));
+    assert.equal(!!states[0].over, states[0].lives === 0);
     const lastFrame = first.frames.at(-1);
     if (lastFrame) {
       for (const [type, id] of lastFrame.ev) {
-        if (type === 3 || type === 5) assert.ok(lastFrame.e.some(enemy => enemy[0] === id), JSON.stringify({ w: i + 1, type, id }));
+        if (type === 3 || type === 5) assert.ok(lastFrame.e.some(enemy => enemy[0] === id), JSON.stringify({ turn: i, w: w + 1, type, id }));
       }
     }
     assert.deepEqual(E.resolve(states[1], actions, { frames: true }), first);
@@ -191,7 +199,9 @@ function checkReplay({ S, log }) {
   assert.equal(E.resolve(stopped, []), null);
   assert.deepEqual(E.act(stopped, 0, { t: "spin" }), { err: "over" });
   assert.deepEqual(stopped, S);
-  assert.equal(S.w, S.cleared ? E.WAVES_N : log.length - 1);
+  assert.equal(S.turn, log.length);
+  assert.equal(S.w, S.hist.filter(result => result.win).length);
+  assert.equal(S.turn - S.w, S.maxLives - S.lives);
   return lastPrep;
 }
 
@@ -242,40 +252,104 @@ function checkStagger() {
   }
 }
 
+function checkRetries() {
+  const S = E.setup(1, 1), P = S.P[0];
+  assert.equal(E.resolve(S, [strongPlan(S, 0)]).win, true);
+  assert.deepEqual([S.w, S.turn, S.tries, S.lives], [1, 1, 0, S.maxLives]);
+  assert.ok(P.offer);
+  P.army = [];
+  P.cores.push("dice", "skull_coin", "gemstone");
+  const { grid, shop, offer, gold, gem } = P;
+  P.spins = P.nudge = P.srer = 1;
+
+  const loss = E.resolve(S, [[]], { frames: true });
+  assert.deepEqual([loss.win, loss.leaks, loss.timedOut], [false, 1, false]);
+  assert.equal(loss.frames.flatMap(frame => frame.ev).filter(([type]) => type === 5).length, 1);
+  assert.deepEqual([S.w, S.turn, S.tries, S.lives], [1, 2, 1, S.maxLives - 1]);
+  assert.deepEqual([P.spins, P.nudge, P.srer, P.gold, P.gem], [0, 0, 0, gold + 90, gem]);
+  assert.notDeepEqual(P.grid, grid);
+  assert.notDeepEqual(P.shop, shop);
+  assert.notDeepEqual(P.offer, offer);
+  assert.equal(E.freeSpins(P), 1);
+  assert.ok(E.botPlan(S, 0).length);
+
+  E.resolve(S, [[{ t: "core", i: 0 }]]);
+  assert.equal(P.offer, null);
+  while (!S.over) E.resolve(S, [[]]);
+  assert.deepEqual([S.w, S.turn, S.lives, S.over], [1, S.maxLives + 1, 0, -1]);
+
+  const boss = E.setup(1, 1);
+  while (boss.w < E.WAVES_N - 1 && !boss.over) E.resolve(boss, [strongPlan(boss, 0)]);
+  assert.equal(boss.w, E.WAVES_N - 1);
+  const oldWave = E.waveFor(boss);
+  const bossLives = boss.lives, bossLoss = E.resolve(boss, [strongPlan(boss, 0)], { frames: true });
+  const lastFrame = bossLoss.frames.at(-1), [, breachedId] = lastFrame.ev.find(([type]) => type === 5);
+  assert.equal(E.ENEMIES[lastFrame.e.find(([id]) => id === breachedId)[1]].leak, 99);
+  assert.equal(bossLoss.win, false);
+  assert.equal(boss.lives, bossLives - 1);
+  assert.deepEqual(E.waveFor(boss), oldWave);
+}
+
+function checkRangeAndSupport() {
+  const S = E.setup(1, 1);
+  S.P[0].army = [];
+  for (const [cls, evo, lv, x] of [["sh", "a", 5, 3600], ["st", "b", 5, 2200], ["bw", null, 3, 2500], ["sw", null, 3, 3500]]) {
+    E.addUnit(S, 0, cls);
+    Object.assign(S.P[0].army.at(-1), { evo, lv, x });
+  }
+  S.w = 5;
+  const fight = E.fight(S, true), events = fight.frames.flatMap(frame => frame.ev);
+  const archer = E.buildUnits(S).find(unit => unit.cls === "bw");
+  const index = fight.frames.findIndex(frame => frame.ev.some(([type, id]) => type === 1 && id === archer.id));
+  assert.ok(index > 0);
+  const current = fight.frames[index], next = fight.frames[index + 1];
+  const x = current.u.find(([id]) => id === archer.id)[3];
+  assert.ok(current.e.some(([, , enemyX, hp]) => hp > 0 && enemyX - x <= archer.rng && enemyX - x >= archer.rng - 150));
+  assert.equal(next.u.find(([id]) => id === archer.id)[3], x);
+  assert.ok(events.some(([type]) => type === 6));
+  assert.ok(events.some(([type]) => type === 7));
+
+  S.w = 9;
+  const timeout = E.resolve(S, [[]], { frames: true });
+  assert.deepEqual([timeout.win, timeout.leaks, timeout.timedOut, S.w, S.lives], [false, 0, true, 9, S.maxLives - 1]);
+}
+
 function main() {
   const opts = options(process.argv.slice(2));
   if (!opts) return;
   if (opts.verify) {
     checkStages();
     checkStagger();
+    checkRetries();
+    checkRangeAndSupport();
   }
   const summaries = [], details = [], replay = new Map();
   for (const [bot, plan] of Object.entries(PLANS)) {
     if (!opts.bots.includes(bot)) continue;
     for (const np of opts.np) {
-      const stats = { waves: Array.from({ length: E.WAVES_N }, () => ({ entered: 0, survived: 0, loss: 0, timedOut: 0 })),
+      const stats = { waves: Array.from({ length: E.WAVES_N }, () => ({ entered: 0, wins: 0, retries: 0, loss: 0, timedOut: 0 })),
         times: [], reached: [], cleared: 0, maxEnemies: 0 };
       let best;
       for (let seed = opts.start; seed < opts.start + opts.seeds; seed++) {
         const capture = play(np, seed, plan, stats, opts.verify && bot === opts.bots.at(-1));
-        if (capture && (!best || capture.log.length > best.log.length ||
-          (capture.log.length === best.log.length && capture.S.cleared > best.S.cleared))) best = capture;
+        if (capture && (!best || capture.S.w > best.S.w ||
+          (capture.S.w === best.S.w && capture.S.turn > best.S.turn))) best = capture;
       }
       if (best) replay.set(np, best);
       const { reached, times, waves } = stats;
       const defeated = type => waves.reduce((sum, row, w) =>
-        sum + (E.waveSpec(w).t === type ? row.entered - row.survived : 0), 0);
+        sum + (E.waveSpec(w).t === type ? row.entered - row.wins : 0), 0);
       summaries.push({ 봇: bot, np, 클리어: `${stats.cleared}/${opts.seeds}`,
         도달_최소: Math.min(...reached), 도달_P50: quantile(reached, 0.5), 도달_P90: quantile(reached, 0.9),
-        도달_최대: Math.max(...reached), 보스_패배: defeated("j") + defeated("b"), 일반_패배: defeated("n"), 적_최대: stats.maxEnemies, 타임아웃: waves.reduce((sum, w) => sum + w.timedOut, 0),
+        도달_최대: Math.max(...reached), 재도전: waves.reduce((sum, w) => sum + w.retries, 0), 보스_패배: defeated("j") + defeated("b"), 일반_패배: defeated("n"), 적_최대: stats.maxEnemies, 타임아웃: waves.reduce((sum, w) => sum + w.timedOut, 0),
         처리_P95_ms: quantile(times, 0.95).toFixed(2), 처리_최대_ms: times.reduce((a, b) => Math.max(a, b), 0).toFixed(2) });
       if (!opts.summary) {
         const distribution = Object.fromEntries([...new Set(reached)].sort((a, b) => a - b).map(w => [w, reached.filter(x => x === w).length]));
         console.log(`\n${bot}, np=${np} — 마지막으로 진입한 웨이브별 횟수 ${JSON.stringify(distribution)}`);
-        details.push({ bot, np, rows: waves.map(({ entered, survived, loss }, i) => ({
-          웨이브: i + 1, 진입: entered,
-          생존률_전체: (100 * survived / opts.seeds).toFixed(1) + "%",
-          생존률_진입: entered ? (100 * survived / entered).toFixed(1) + "%" : "—",
+        details.push({ bot, np, rows: waves.map(({ entered, wins, retries, loss }, i) => ({
+          웨이브: i + 1, 시도: entered, 재도전: retries,
+          방어율_전체: (100 * wins / opts.seeds).toFixed(1) + "%",
+          방어율_시도: entered ? (100 * wins / entered).toFixed(1) + "%" : "—",
           평균_생명손실: entered ? (loss / entered).toFixed(2) : "—"
         })) });
       }
