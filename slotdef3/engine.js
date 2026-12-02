@@ -254,7 +254,8 @@
       if (!retry && hasCore(P, "skull_coin")) P.gold += 45;
       if (retry) P.grid = rollGrid(S, p, w, 0);
       P.srer = 0; rollShop(S, p);
-      const offer = retry ? P.offer : CORE_WAVES.includes(w + 1) && P.cores.length < CORE_IDS.length;
+      // 고르지 않고 지나간 코어 제안(자동 진행)은 다음 웨이브로 넘겨 나중에 고를 수 있게 한다
+      const offer = retry ? P.offer : (CORE_WAVES.includes(w + 1) && P.cores.length < CORE_IDS.length) || P.offer;
       P.rer = 0; P.offer = offer ? coreOffer(S, p, 0) : null;
     });
   }

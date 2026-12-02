@@ -17,7 +17,7 @@ const PKUI=PK.shell({title:"슬롯 디펜스 3",icon:"🎰",color:"#c9993a",tagl
  options:[{id:"optN",key:"n",label:"컴퓨터 동료",values:[0,1,2,3].map(n=>({v:n,label:n?n+"명":"없음"})),def:0,modes:["solo"],num:true}],
  rules:["<b>목표</b> · 적을 전멸시키고 100웨이브를 돌파하세요. 10웨이브마다 새로운 전장으로 이동하며 5번째와 10번째 웨이브에 보스가 등장해요.",
   "<b>전투 결과</b> · 적이 한 마리라도 성에 닿거나 제한 시간에 적이 남으면 공동 생명을 하나 잃고 같은 웨이브에 다시 도전해요. 패배 보상은 골드 절반이고, 생명이 0이면 게임이 끝나요.",
-  "<b>자동 진행</b> · 켜면 방어 성공 후 다음 웨이브로 이동해 전투를 시작해요. 패배하거나 코어를 고르는 중이거나 창이 열려 있으면 기다려요. 스핀과 구매는 직접 할 수 있어요.",
+  "<b>자동 진행</b> · 켜면 방어 성공 후 다음 웨이브로 이동해 전투를 시작해요. 패배하거나 창이 열려 있으면 기다려요. 자동 진행 중에는 코어를 고르지 않고 계속 싸우며, 못 고른 코어는 자동 진행을 끈 뒤 고를 수 있어요(여러 번 지나쳐도 한 번만). 코어가 나오는 웨이브는 코어를 고른 뒤에 승리 창이 떠요. 승리 창의 '다음 웨이브'는 바로 전투를 시작하고, '정비하기'는 자동 진행을 끄고 준비 화면에 머물러요. 스핀과 구매는 직접 할 수 있어요.",
   "<b>슬롯 🎰</b> · 레버를 당겨 골드로 스핀하면 3x3 칸이 돌아가요. 같은 심볼 3개가 <b>가로·세로·대각선</b> 한 줄을 이루면 그 클래스 병사가 1명 소환돼요. 줄이 여러 개 맞으면 그만큼 소환! <b>🃏 조커</b>는 어떤 심볼로도 쳐 줘요. 9칸이 모두 같으면 <b>잭팟</b>(프리즘 기사)!",
   "<b>넛지 ↓</b> · 세로줄 하나를 아래로 한 칸 밀어요. 전투 시도마다 한 번, 모래시계 코어가 있으면 두 번 쓸 수 있어요.",
   "<b>배치</b>: 내 병사 목록에서 선택한 뒤 전장의 빈 곳을 누르거나 병사를 끌어 위치를 정해요. 탱커는 앞에, 궁수·마법사는 뒤에 두세요.",
@@ -126,12 +126,14 @@ let fuseIds=[];
 let queue=[], hostT=null, hostTurn=-1, timerEnd=0, tickT=null, animT=null, botT=[], autoT=null;
 let shownOver=false, started=false, result=null, announcedStage=-1, departed=new Set();
 let auto=false;
+let coreWin=""; // 승리 후 코어를 고른 뒤에 보여줄 승리 창 제목
 try{auto=localStorage.getItem(AUTO_KEY)==="1"}catch(e){}
 function clearAuto(){clearTimeout(autoT);autoT=null}
 function autoAction(){
   if(!auto||!ctx||!document.getElementById("rules").classList.contains("hide"))return;
   if(phase==="result"&&result.win)return continueResult;
-  if(phase==="prep"&&!committed&&!modalOpen()&&!dragging&&!work.P[me].offer)return commit;
+  if(phase==="prep"&&coreWin&&!committed&&!modalOpen()&&!work.P[me].offer)return nextBattle;
+  if(phase==="prep"&&!committed&&!modalOpen()&&!dragging)return commit; // 코어는 고르지 않고 넘어간다 (제안은 유지)
 }
 function syncAuto(){
   const action=autoAction();
@@ -141,7 +143,7 @@ function syncAuto(){
   autoT=setTimeout(()=>{
     autoT=null;
     if(ctx===session&&(result||work)===screen&&autoAction()===action)action();
-  },phase==="result"?1500:700);
+  },phase==="result"||coreWin?1500:700);
 }
 document.getElementById("ruleBtn").addEventListener("click",()=>queueMicrotask(syncAuto));
 document.getElementById("ruleClose").addEventListener("click",()=>queueMicrotask(syncAuto));
@@ -153,6 +155,7 @@ app.addEventListener("change",e=>{
   auto=e.target.checked;
   try{localStorage.setItem(AUTO_KEY,auto?"1":"0")}catch(err){}
   app.querySelectorAll("[data-auto]").forEach(el=>el.checked=auto);
+  if(auto&&modal==="core"){modal="";draw()}
   syncAuto();
 });
 
@@ -176,7 +179,7 @@ function leaveGame(){
 }
 function start(c){
   legacyUntilTurn=0;
-  clearTimers();ctx=c;me=c.me;np=c.np;names=c.names;DATA={};base=null;work=null;acts=[];committed=false;phase="wait";queue=[];shownOver=false;started=false;modal="";sel=0;nudgeMode=false;winLines=[];result=null;announcedStage=-1;shopTab="gear";departed=new Set();
+  clearTimers();ctx=c;me=c.me;np=c.np;names=c.names;DATA={};base=null;work=null;acts=[];committed=false;phase="wait";queue=[];shownOver=false;started=false;coreWin="";modal="";sel=0;nudgeMode=false;winLines=[];result=null;announcedStage=-1;shopTab="gear";departed=new Set();
   app.innerHTML=`<div class="s2-wrap"><div class="dim" style="grid-column:1/3">게임을 준비하는 중…</div></div>`;
   c.onLeft=p=>{if(ctx===c){departed.add(p);if(phase==="prep"&&!modalOpen()&&!dragging)draw();syncHost()}};
   c.onData=x=>{if(ctx===c)onData(x)};
@@ -237,7 +240,7 @@ function onData(x){
 const modalOpen=()=>!!modal;
 function prepMs(){return 90000}
 function enterPrep(savedActs=[]){
-  clearAuto();
+  clearAuto();coreWin="";
   phase="prep";acts=[];sel=0;modal="";absorbSrc=0;fuseIds=[];nudgeMode=false;winLines=[];dragging=false;
   const session=ctx, turn=base.turn;
   committed=submitted(turn,me);
@@ -249,7 +252,7 @@ function enterPrep(savedActs=[]){
   if(!session.isSolo&&!committed)session.put(prepKey(turn,me),1);
   if(session.isSolo&&np>1){for(let p=1;p<np;p++){botT.push(setTimeout(()=>{if(ctx===session&&base.turn===turn&&!submitted(turn,p))session.put(doneKey(turn,p),JSON.stringify(E.botPlan(base,p)))},2500+p*1800))}}
   music(stageTrack(base.w));snd("wave_start",.7);
-  if(!committed&&work.P[me].offer)modal="core";
+  if(!auto&&!committed&&work.P[me].offer)modal="core";
   draw();saveGame();
   preloadEnemies(base.w);
   const stage=stageOf(base.w);if(base.w%10===0&&stage.n!==announcedStage){announcedStage=stage.n;try{FX.banner("🗺️ 새로운 전장 — "+stage.name,"#c9a8ff")}catch(e){}}
@@ -266,7 +269,7 @@ function send(a){
 }
 function commit(){
   if(phase!=="prep"||committed||!ctx)return;
-  clearAuto();committed=true;modal="";snd("ready");ctx.put(doneKey(base.turn,me),JSON.stringify(acts));draw();
+  clearAuto();committed=true;coreWin="";modal="";snd("ready");ctx.put(doneKey(base.turn,me),JSON.stringify(acts));draw();
 }
 
 // ───── 화면 ─────
@@ -299,7 +302,9 @@ function draw(){
   <div class="s2-field prep" id="s2Field"><div class="s3-flag"></div><div class="s3-portal"></div>${mates}${mine}<div class="s3-field-info">${bossMessage(S.w)?`<span class="s3-prep-boss">${bossMessage(S.w)}</span>`:""}${mateInfo}${prev?`<span class="s2-last">지난 전투 · 처치 ${prev.kills} · ${prev.win?"방어 성공":"생명 -1"}</span>`:""}</div></div>
   <div class="s3-army" aria-label="내 병사 목록">${P.army.map(u=>`<button class="s3-unit-chip${sel===u.id?" selected":""}" data-unit-chip="${u.id}" aria-pressed="${sel===u.id}" title="${esc(uName(u))} LV${u.lv}">${unitImg(u)}<span>LV${u.lv}${u.fused?" ✨":u.evo?" ★":""}</span></button>`).join("")||"<span>소환한 병사가 여기에 표시돼요</span>"}<button class="s3-clear" id="s3Clear" ${sel?"":"disabled"}>선택 해제</button></div><div class="s2-inv">${invSlots(P)}</div></div>${modalHtml(S,P)}`;
   PKUI.msg(committed?"모두 준비되면 전투가 시작돼요":bossMessage(S.w)||"🎰 스핀으로 병사를 모으고, 전장에서 위치를 정해요");
-  bind();timerTick();useSheets(app);syncAuto();
+  bind();timerTick();useSheets(app);
+  if(coreWin&&!committed&&!modal&&!work.P[me].offer)showResultModal(coreWin,true);
+  syncAuto();
 }
 function invList(P){
   return P.cores.map(c=>({n:E.CORES[c].name,d:E.CORES[c].d,i:`img/core/${c}.webp`})).concat([...new Set(P.items)].map(c=>({n:E.ITEMS[c].name+" x"+E.itemCount(P,c),d:E.ITEMS[c].d,i:`img/item/${c}.webp`})));
@@ -663,15 +668,32 @@ function afterBattle(q,res,S){
   if(S.over||S.cleared){phase="end";showOver(!!S.cleared);return}
   phase="result";result=res;
   const title=res.win?`🏆 웨이브 ${q.w+1} 방어 성공!`:`💥 ${res.timedOut?"시간이 다 됐어요":"성이 뚫렸어요"} · ♥ -1 (남은 ${S.lives})`;
-  app.insertAdjacentHTML("beforeend",`<div class="s2-modal" id="s3BattleResult" role="dialog" aria-modal="true" aria-labelledby="s3ResultTitle"><div class="s2-sheet s3-result"><h3 id="s3ResultTitle">${title}</h3>${res.win?autoControl():""}<div class="s2-row2"><button class="s2-btn green sm" id="s3Continue">${res.win?"다음 웨이브":"다시 도전"}</button><button class="s2-btn dark sm" id="s3Lobby">로비로</button></div></div></div>`);
-  app.querySelector("#s3Continue").onclick=continueResult;
-  app.querySelector("#s3Lobby").onclick=()=>{leaveGame();PKUI.setup()};
+  // 코어를 골라야 하면 코어 선택을 먼저 하고, 고른 뒤에 승리 창을 보여준다
+  if(res.win&&!auto&&!queue.length&&S.P[me].offer){result=null;enterPrep();coreWin=title;return}
+  showResultModal(title,res.win);
   syncAuto();
+}
+function showResultModal(title,win){
+  app.insertAdjacentHTML("beforeend",`<div class="s2-modal" id="s3BattleResult" role="dialog" aria-modal="true" aria-labelledby="s3ResultTitle"><div class="s2-sheet s3-result"><h3 id="s3ResultTitle">${title}</h3>${win?autoControl():""}<div class="s2-row2">${win?`<button class="s2-btn dark sm" id="s3Lobby">정비하기</button>`:""}<button class="s2-btn green sm" id="s3Continue">${win?"다음 웨이브":"다시 도전"}</button></div></div></div>`);
+  app.querySelector("#s3Continue").onclick=win?nextBattle:stayInPrep;
+  if(win)app.querySelector("#s3Lobby").onclick=stayInPrep;
 }
 function continueResult(){
   if(!ctx||phase!=="result")return;
   clearAuto();result=null;
   if(queue.length)playNext();else enterPrep();
+}
+// 다음 웨이브: 준비 화면을 거치지 않고 바로 전투 (코어를 골라야 하면 준비 화면에서 대기)
+function nextBattle(){
+  if(coreWin&&phase==="prep"){commit();return}
+  continueResult();
+  if(phase==="prep"&&!committed&&(auto||!work.P[me].offer))commit();
+}
+// 정비하기 / 다시 도전: 슬롯 준비 화면에 머문다 (자동 진행은 해제)
+function stayInPrep(){
+  auto=false;try{localStorage.setItem(AUTO_KEY,"0")}catch(e){}
+  if(coreWin&&phase==="prep"){coreWin="";draw();return}
+  continueResult();
 }
 function showOver(win=false){
   if(shownOver)return;shownOver=true;if(ctx.isSolo)clearSave();
