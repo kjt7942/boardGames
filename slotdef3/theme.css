@@ -412,7 +412,13 @@ body.s2 .fxBanner b{-webkit-text-stroke:0;letter-spacing:0;font-family:"Noto San
 .s3-fuse-picks small{display:block;color:#dbcfec;font-size:.9em}
 .s3-fuse-picks button:disabled{opacity:.55}
 .s3-fuse-warning{color:#ffe0ab;font-weight:700}
+.s3-fuse-sheet h4{margin:10px 0 6px}
+.s3-fuse-recipes{margin:10px 0}
+.s3-fuse-recipes summary{cursor:pointer;font-weight:700;padding:6px 0}
+.s3-fuse-recipes ul{padding:0;margin:6px 0;list-style:none}
+.s3-fuse-picks .s2-pick .s3-fuse-owned{color:#593992}
 .s3-fused .bd{filter:drop-shadow(-2px 0 3px #e29cfeb8) drop-shadow(2px 0 3px #86e5ffc4) drop-shadow(0 1px 3px #ffe2a8a8)}
+.s3-dragoon-art,.s2-u .bd[data-k="pr_dragoon"] .sp{transform:scale(1.26);transform-origin:50% 90%}
 
 /* Inventory tray: exactly 5 slots aligned to the tray art, overflow goes to a "+N" list */
 .s2-stage .s2-inv{grid-auto-columns:18.3%;overflow:hidden}
@@ -580,6 +586,14 @@ body.s2 #bgMenuBtn{top:max(calc(var(--vh,100dvh) * .082),env(safe-area-inset-top
 }
 .s3-fuse-picks .s2-pick small{color:#2a1830;font-weight:700;opacity:1}
 .s3-fuse-picks .s2-pick:disabled{opacity:.45}
+.s3-fuse-recipes .s2-pick small{color:#ece0fa}
+.s3-fuse-recipes .s2-pick .s3-fuse-owned{color:#ffd992}
+.s3-projectile.arrow.prism-ranger{filter:drop-shadow(0 0 1.3cqw #7ffde4) drop-shadow(0 0 .5cqw #fff)}
+.s3-fx.piercing.prism-ranger{background:linear-gradient(90deg,transparent,#65fbd3 48%,#fff 77%,transparent)}
+.s3-fx.prism-archmage,.s3-projectile.orb.prism-archmage{--hot:#effbff;--glow:#a379ff;filter:drop-shadow(0 0 1.6cqw #7187ff)}
+.s3-fx.healing.prism-saint,.s3-fx.cast-ring.prism-saint{--hot:#fffae4;--glow:#8bffb3;filter:drop-shadow(0 0 1cqw #f8d087)}
+.s3-fx.shield.prism-guardian{border-color:#d2f4ff;box-shadow:0 0 2cqw #4ce1ff,inset 0 0 1cqw #9096ff}
+.s3-fx.rush.prism-dragoon,.s3-fx.piercing.prism-dragoon{background:linear-gradient(90deg,transparent,#ff4fd8 50%,#ffdd92 75%,#fff 87%,transparent);filter:drop-shadow(0 0 .8cqw #f15f63)}
 
 /* 별 승급 표시 */
 .s3-star{font-style:normal;color:#ffd24d;text-shadow:0 1px 2px #000}

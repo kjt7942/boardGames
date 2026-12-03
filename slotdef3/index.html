@@ -21,9 +21,9 @@ const PKUI=PK.shell({title:"슬롯 디펜스 3",icon:"🎰",color:"#c9993a",tagl
   "<b>슬롯 🎰</b> · 레버를 당겨 골드로 스핀하면 3x3 칸이 돌아가요. 같은 심볼 3개가 <b>가로·세로·대각선</b> 한 줄을 이루면 그 클래스 병사가 1명 소환돼요. 줄이 여러 개 맞으면 그만큼 소환! <b>🃏 조커</b>는 어떤 심볼로도 쳐 줘요. 9칸이 모두 같으면 <b>잭팟</b>(프리즘 기사)!",
   "<b>넛지 ↓</b> · 세로줄 하나를 아래로 한 칸 밀어요. 전투 시도마다 한 번, 모래시계 코어가 있으면 두 번 쓸 수 있어요.",
   "<b>배치</b>: 내 병사 목록에서 선택한 뒤 전장의 빈 곳을 누르거나 병사를 끌어 위치를 정해요. 탱커는 앞에, 궁수·마법사는 뒤에 두세요.",
-  "<b>흡수 ⚗️</b>: 병사를 선택해 다른 병사를 <b>흡수</b>시키면 레벨이 올라가고 특성을 물려받아요. LV5가 되면 <b>전직</b>(2갈래 중 선택)! 전직한 병사는 LV8까지 각성! 프리즘 기사는 LV5가 최고예요.",
-  "<b>프리즘 합성 💎</b> · 병사·흡수에서 서로 다른 클래스의 전직 LV8 병사 3명을 골라 LV5 프리즘 기사 ✨를 만들어요. 첫 병사의 위치와 최대 4개 특성을 물려받고, 재료 클래스의 훈련 효과를 평균으로 적용받아요. 프리즘 기사는 플레이어당 3명까지 보유하고, LV8까지 더 키울 수 있어요.",
-  "<b>별 승급 ★</b> · 전직 LV8 병사(또는 LV8 프리즘 기사)는 더 흡수하면 별이 올라요. 별 하나마다 공격력·체력 +10%, 최대 ★5예요. 다음 별에는 흡수 경험치가 별 번호만큼 필요해요(★1은 1, ★5는 5). 부대가 가득 차고 더 올릴 레벨이 없으면 소환한 병사가 자동으로 별 경험치가 돼요.",
+  "<b>흡수 ⚗️</b>: 병사를 선택해 다른 병사를 <b>흡수</b>시키면 레벨이 올라가고 특성을 물려받아요. LV5가 되면 <b>전직</b>(2갈래 중 선택)! 전직 병사와 프리즘은 LV8까지 성장해요.",
+  "<b>프리즘 합성 💎</b> · 병사·흡수의 조합표에서 6종의 필수 클래스를 확인하세요. 서로 다른 클래스의 전직 LV8 병사 3명 중 필수 클래스 2명을 포함하면 만들 종류를 고를 수 있어요. 합성 프리즘은 LV5부터 시작하며 첫 재료의 위치와 최대 4개 특성, 재료의 평균 훈련과 별을 물려받아요. 플레이어마다 종류별 1명, 총 3명까지 보유할 수 있고 잭팟 기사 보유 수는 별도로 계산해요.",
+  "<b>별 승급 ★</b> · 전직 LV8 병사나 LV8 프리즘은 더 흡수하면 별이 올라요. 별 하나마다 공격력·체력 +10%, 최대 ★5예요. 다음 별에는 흡수 경험치가 별 번호만큼 필요해요(★1은 1, ★5는 5). 부대가 가득 차고 더 올릴 레벨이 없으면 소환한 병사가 자동으로 별 경험치가 돼요.",
   "<b>코어와 상점</b>: 웨이브 중간에 <b>코어</b>(슬롯 규칙을 바꾸는 유물) 3장 중 하나를 고르고, <b>상점</b>에서 장비를 종류당 3개까지 보유할 수 있어요. 골드로 상점을 새로고침하거나 훈련소에서 병사의 클래스별 공격력과 체력을 높일 수 있어요.",
   "<b>협동</b>: 모두의 병사가 한 전장에서 함께 싸워요. 인원이 많을수록 적도 많아져요. 병사가 쓰러져도 다음 웨이브에 다시 돌아와요.",
   "<b>음악</b>: Kevin MacLeod (<a href='https://incompetech.com' target='_blank' rel='noopener'>incompetech.com</a>), <a href='https://creativecommons.org/licenses/by/4.0/' target='_blank' rel='noopener'>CC BY 4.0</a> · 반복 재생용으로 편집. Heroic Age, Crypto, Volatile Reaction, Night Vigil, Curse of the Scarab, Wretched Destroyer, Unholy Knight, Mystic Force, Some Amount of Evil, Hero Down, Death and Axes, Final Battle of the Dark Wizards"],
@@ -64,7 +64,7 @@ function saveGame(){
     const st={start:ctx.store.start};
     Object.keys(ctx.store).forEach(k=>{const m=/^(?:d(\d+)_\d+|adv(\d+))$/.exec(k);if(m&&Number(m[1]??m[2])<base.turn)st[k]=ctx.store[k]});
     // 훈련과 상점 새로고침은 완료한 행동 로그와 현재 준비 행동을 재생해 복원한다.
-    localStorage.setItem(SAVE_KEY,JSON.stringify({v:5,wn:SAVE_WAVES,np,w:base.w,turn:base.turn,lives:base.lives,legacyUntilTurn,growFrom:base.growFrom||0,acts:phase==="prep"?acts:[],store:st,ts:Date.now()}));
+    localStorage.setItem(SAVE_KEY,JSON.stringify({v:5,wn:SAVE_WAVES,np,w:base.w,turn:base.turn,lives:base.lives,legacyUntilTurn,growFrom:base.growFrom||0,fusionFrom:base.fusionFrom||0,acts:phase==="prep"?acts:[],store:st,ts:Date.now()}));
   }catch(e){}
 }
 const contBtn=document.createElement("button");contBtn.id="contBtn";contBtn.style.cssText="width:100%;margin-top:6px;padding:14px";
@@ -89,9 +89,9 @@ const SYM=["sw","bw","sh","st","sp","hs","wild"];
 const TNAME={crit:"치명",pierce:"관통",guard:"수호",splash:"범위",thorns:"가시",swift:"신속",aura:"가호",heal:"치유"};
 const TIMG={crit:"crit",pierce:"pierce",guard:"guard",splash:"splash",thorns:"thorns",swift:"swift",aura:"guard",heal:"vamp"};
 const imgTag=(src,emo,cls)=>`<img class="${cls||"spr"}" src="${src}" alt="" onerror="this.outerHTML='<span class=&quot;emo&quot;>${emo}</span>'">`;
-const unitKey=u=>u.cls+(u.evo&&u.cls!=="pr"?"_"+u.evo:"");
-const AV="8";
-const unitImg=(u,cls)=>imgTag(`img/units/${unitKey(u)}.webp?v=${AV}`,EMO[u.cls],cls);
+const unitKey=u=>u.cls==="pr"?(u.kind&&u.kind!=="knight"?"pr_"+u.kind:"pr"):u.cls+(u.evo?"_"+u.evo:"");
+const AV="9";
+const unitImg=(u,cls="spr")=>imgTag(`img/units/${unitKey(u)}.webp?v=${AV}`,EMO[u.cls],cls+(u.kind==="dragoon"?" s3-dragoon-art":""));
 const enemyArt=id=>EN[id]?.art||id;
 const enemyImg=(art,cls)=>imgTag(`img/enemies/${art}.webp?v=${AV}`,EMO[art],cls);
 const sheetOK={},sheetTry={};
@@ -119,11 +119,11 @@ function preloadEnemies(w){
     }
   }
 }
-const uName=u=>u.cls==="pr"?E.PRISM.name+(u.fused?" ✨":""):(u.evo?E.EVO[u.cls][u.evo].name:CL[u.cls].name);
+const uName=u=>u.cls==="pr"?(E.PRISM_RECIPES[u.kind]||E.PRISM).name+(u.fused?" ✨":""):(u.evo?E.EVO[u.cls][u.evo].name:CL[u.cls].name);
 
 let ctx=null, me=0, np=0, names=[], DATA={}, base=null, work=null, acts=[], committed=false, phase="wait";
 let sel=0, modal="", absorbSrc=0, nudgeMode=false, winLines=[], speed=1, shopTab="gear", dragging=false;
-let fuseIds=[];
+let fuseIds=[],fuseKind="";
 let queue=[], hostT=null, hostTurn=-1, timerEnd=0, tickT=null, animT=null, botT=[], autoT=null;
 let shownOver=false, started=false, result=null, announcedStage=-1, departed=new Set();
 let auto=false;
@@ -224,6 +224,9 @@ function onData(x){
       legacyUntilTurn=Number.isSafeInteger(rs.legacyUntilTurn)&&rs.legacyUntilTurn>=0&&rs.legacyUntilTurn<=rs.turn?rs.legacyUntilTurn:rs.turn;
       // 별 승급이 생기기 전 저장은 이미 한 행동까지 옛 규칙으로 되살리고 그다음 턴부터 새 규칙을 쓴다.
       base.growFrom=Number.isSafeInteger(rs.growFrom)&&rs.growFrom>=0?rs.growFrom:rs.turn+(rs.acts.length?1:0);
+      // 저장 당시 진행 중인 준비와 전투는 옛 합성 규칙을 적용한다.
+      base.fusionFrom=Number.isSafeInteger(rs.fusionFrom)&&rs.fusionFrom>=0&&rs.fusionFrom<=rs.turn+1
+        ?rs.fusionFrom:rs.turn+(rs.acts.length?1:0);
       while(!base.over&&!base.cleared&&base.turn<rs.turn&&complete(base.turn)){
         E.resolve(base,resolvedActions(base.turn),{legacyWaves:base.turn<legacyUntilTurn});
       }
@@ -244,7 +247,7 @@ const modalOpen=()=>!!modal;
 function prepMs(){return 90000}
 function enterPrep(savedActs=[]){
   clearAuto();coreWin="";
-  phase="prep";acts=[];sel=0;modal="";absorbSrc=0;fuseIds=[];nudgeMode=false;winLines=[];dragging=false;
+  phase="prep";acts=[];sel=0;modal="";absorbSrc=0;fuseIds=[];fuseKind="";nudgeMode=false;winLines=[];dragging=false;
   const session=ctx, turn=base.turn;
   committed=submitted(turn,me);
   work=E.clone(base);
@@ -253,7 +256,7 @@ function enterPrep(savedActs=[]){
   recordWave(base.w+1);
   timerEnd=Date.now()+prepMs();clearInterval(tickT);tickT=setInterval(timerTick,500);
   if(!session.isSolo&&!committed)session.put(prepKey(turn,me),1);
-  if(session.isSolo&&np>1){for(let p=1;p<np;p++){botT.push(setTimeout(()=>{if(ctx===session&&base.turn===turn&&!submitted(turn,p))session.put(doneKey(turn,p),JSON.stringify(E.botPlan(base,p)))},2500+p*1800))}}
+  if(session.isSolo&&np>1){for(let p=1;p<np;p++){botT.push(setTimeout(()=>{if(ctx===session&&base.turn===turn&&!submitted(turn,p))session.put(doneKey(turn,p),JSON.stringify(E.botPlan(base,p,{fuse:true})))},2500+p*1800))}}
   music(stageTrack(base.w));snd("wave_start",.7);
   if(!auto&&!committed&&work.P[me].offer)modal="core";
   draw();saveGame();
@@ -288,6 +291,8 @@ function fieldUnitHtml(u,mine,selId,offset=0){
 }
 function draw(){
   if(!base||phase!=="prep")return;
+  const previousSheet=app.querySelector(".s3-fuse-sheet[data-view='"+modal+"']");
+  const fusionScroll=previousSheet?.scrollTop||0, recipesOpen=previousSheet?.querySelector("details")?.open;
   const S=work||base;setStage(S.w);
   const P=S.P[me],cost=E.spinCost(S,P),free=Math.max(0,E.freeSpins(P)-P.spins),dis=committed||phase!=="prep";
   const nl=E.nudgeMax(P)-P.nudge;
@@ -306,6 +311,12 @@ function draw(){
   <div class="s3-army" aria-label="내 병사 목록">${P.army.map(u=>`<button class="s3-unit-chip${sel===u.id?" selected":""}" data-unit-chip="${u.id}" aria-pressed="${sel===u.id}" title="${esc(uName(u))} LV${u.lv}">${unitImg(u)}<span>LV${u.lv}${u.fused?" ✨":""}${u.star?` <i class="s3-star">★${u.star}</i>`:""}</span></button>`).join("")||"<span>소환한 병사가 여기에 표시돼요</span>"}<button class="s3-clear" id="s3Clear" ${sel?"":"disabled"}>선택 해제</button></div><div class="s2-inv">${invSlots(P)}</div></div>${modalHtml(S,P)}`;
   PKUI.msg(committed?"모두 준비되면 전투가 시작돼요":bossMessage(S.w)||"🎰 스핀으로 병사를 모으고, 전장에서 위치를 정해요");
   bind();timerTick();useSheets(app);
+  if(previousSheet){
+    const sheet=app.querySelector(".s3-fuse-sheet");
+    const recipes=sheet?.querySelector("details");
+    if(recipes)recipes.open=recipesOpen;
+    if(sheet)sheet.scrollTop=fusionScroll;
+  }
   if(coreWin&&!committed&&!modal&&!work.P[me].offer)showResultModal(coreWin,true);
   syncAuto();
 }
@@ -319,18 +330,29 @@ function invSlots(P){
 }
 const unitStats=u=>`<div class="s2-stats"><span>❤️ ${u.hp}</span><span>⚔️ ${u.atk}</span><span>🛡️ ${u.def}</span><span>⏱️ ${u.spd}</span></div>`;
 const fusionTraining=(P,u)=>`재료 클래스 평균 훈련 · 공격력·체력 +${Number((E.trainingMultiplier(P,u)-100).toFixed(1))}%`;
+const fusionClass=cls=>({sw:"검병",sh:"방패병"}[cls]||CL[cls].name);
+function recipeCard(P,kind,selectable=false){
+  const recipe=E.PRISM_RECIPES[kind],owned=E.hasFusionKind(P,kind),on=fuseKind===kind;
+  const info=`${unitImg({cls:"pr",kind},"spr")}<span><b>${recipe.name}</b><small>${recipe.description}</small><small>필수 · ${recipe.required.map(fusionClass).join(" + ")}</small>${owned?'<small class="s3-fuse-owned">보유 중</small>':""}</span>`;
+  return selectable
+    ?`<button class="s2-pick${on?" on":""}" data-fuse-kind="${kind}" aria-pressed="${on}" ${owned?"disabled":""}>${info}</button>`
+    :`<li class="s2-pick">${info}</li>`;
+}
 function fusionHtml(S,P){
-  const candidates=E.fusionCandidates(P),selected=fuseIds.map(id=>candidates.find(u=>u.id===id));
-  const ready=selected.length===3&&selected.every(Boolean);
+  const candidates=E.fusionCandidates(P),selected=fuseIds.map(id=>candidates.find(u=>u.id===id)).filter(Boolean);
+  const classes=selected.map(u=>u.cls),kinds=E.fusionKinds(classes);
+  const available=kinds.filter(kind=>!E.hasFusionKind(P,kind));
+  const enabled=E.typedFusion(S)&&!E.fusionLimitReached(P);
+  const ready=enabled&&available.includes(fuseKind);
   let preview=false;
   let content="";
   if(modal==="fuseConfirm"&&ready){
-    const copy=E.clone(S),r=E.act(copy,me,{t:"fuse",ids:fuseIds});
+    const copy=E.clone(S),r=E.act(copy,me,{t:"fuse",ids:fuseIds,kind:fuseKind});
     if(!r.err){
       preview=true;
       const unit=copy.P[me].army.find(u=>u.id===r.id),stats=E.buildUnits(copy).find(u=>u.id===r.id);
       content=`<div class="s2-un"><div class="pt">${unitImg(unit)}</div><div><b>${uName(unit)} LV${unit.lv}</b>${unitStats(stats)}</div></div>
-        <p>기본 특성 · ${TNAME.splash}<br>계승 특성 · ${unit.tr.map(t=>TNAME[t]).join(" · ")||"없음"}<br>${fusionTraining(P,unit)}</p>
+        <p>기본 특성 · ${TNAME[E.traitOf(unit)]}<br>계승 특성 · ${unit.tr.map(t=>TNAME[t]).join(" · ")||"없음"}<br>${fusionTraining(P,unit)}${unit.star?`<br>계승 별 · ★${unit.star}`:""}</p>
         <p>재료 · ${selected.map(u=>uName(u)).join(" · ")}<br>${uName(selected[0])}의 위치에 배치돼요.</p>
         <p class="s3-fuse-warning">재료 병사 3명이 사라지고 병사 칸 2개가 비어요. 합성은 되돌릴 수 없어요.</p>`;
     }
@@ -338,12 +360,27 @@ function fusionHtml(S,P){
   if(!content){
     const picks=candidates.map(u=>{
       const order=fuseIds.indexOf(u.id),on=order>=0;
-      const disabled=!on&&(fuseIds.length>=3||selected.some(v=>v?.cls===u.cls));
-      return `<button class="s2-pick${on?" on":""}" data-fuse-unit="${u.id}" aria-pressed="${on}" ${disabled?"disabled":""}>${unitImg(u,"spr")}<span>${order===0?"위치 · ":on?order+1+" · ":""}${uName(u)}<small>${CL[u.cls].name} · LV${u.lv}</small></span></button>`;
+      const disabled=!enabled||!on&&(fuseIds.length>=3||classes.includes(u.cls));
+      return `<button class="s2-pick${on?" on":""}" data-fuse-unit="${u.id}" aria-pressed="${on}" ${disabled?"disabled":""}>${unitImg(u,"spr")}<span>${order===0?"위치 · ":on?order+1+" · ":""}${uName(u)}<small>${fusionClass(u.cls)} · LV${u.lv}</small></span></button>`;
     }).join("");
-    content=`<p>서로 다른 클래스에서 한 명씩 골라요. 첫 병사의 위치와 선택 순서에 따른 특성을 물려받아요.</p><div class="s3-fuse-picks">${picks}</div>`;
+    let warning="";
+    if(!E.typedFusion(S))warning="저장 당시 준비 중이던 턴이에요. 다음 전투 준비부터 새 조합을 쓸 수 있어요.";
+    else if(!enabled)warning="합성 프리즘을 이미 3명 보유하고 있어요.";
+    else if(classes.length===3&&!kinds.length){
+      const changes=E.PRISM_KINDS.filter(kind=>!E.hasFusionKind(P,kind)).flatMap(kind=>{
+        const pair=E.PRISM_RECIPES[kind].required;
+        const have=pair.find(cls=>classes.includes(cls)),need=pair.find(cls=>!classes.includes(cls));
+        return have&&need?[`${fusionClass(have)} 유지 + ${fusionClass(need)} 추가`]:[];
+      });
+      warning=`이 재료로 합성할 수 없어요. 한 명을 빼고 바꿔 보세요. ${[...new Set(changes)].join(" · ")}`;
+    }else if(kinds.length&&!available.length)warning="가능한 종류를 모두 보유하고 있어요. 재료를 바꿔 다른 조합을 골라요.";
+    content=`<p>서로 다른 클래스의 전직 LV8 병사 3명을 골라요. 첫 병사의 위치와 선택 순서에 따른 특성을 물려받아요.</p>
+      <div class="s3-fuse-picks">${picks||"전직 LV8 병사가 없어요."}</div>
+      ${warning?`<p class="s3-fuse-warning" role="status">${warning}</p>`:""}
+      ${enabled&&kinds.length?`<h4>합성 종류 선택</h4><div class="s3-fuse-picks">${kinds.map(kind=>recipeCard(P,kind,true)).join("")}</div>`:""}
+      <details class="s3-fuse-recipes"><summary>6종 조합표</summary><ul class="s3-fuse-picks">${E.PRISM_KINDS.map(kind=>recipeCard(P,kind)).join("")}</ul></details>`;
   }
-  return `<div class="s2-modal" role="dialog" aria-modal="true" aria-labelledby="s3FuseTitle"><div class="s2-sheet s3-fuse-sheet"><h3 id="s3FuseTitle">${preview?"💎 합성 결과":"💎 재료 선택"} <span>${preview?"":fuseIds.length+"/3"}</span></h3>
+  return `<div class="s2-modal" role="dialog" aria-modal="true" aria-labelledby="s3FuseTitle"><div class="s2-sheet s3-fuse-sheet" data-view="${modal}"><h3 id="s3FuseTitle">${preview?"💎 합성 결과":"💎 재료 선택"} <span>${preview?"":fuseIds.length+"/3"}</span></h3>
     ${content}<div class="s2-row2"><button class="s2-btn dark sm" id="s3FuseBack">뒤로</button><button class="s2-btn gold sm" id="${preview?"s3FuseDo":"s3FusePreview"}" ${ready?"":"disabled"}>${preview?"합성 확정":"결과 미리보기"}</button></div></div></div>`;
 }
 function modalHtml(S,P){
@@ -379,7 +416,7 @@ function modalHtml(S,P){
     const stats=u.fused?E.buildUnits(S).find(v=>v.id===u.id):{
       hp:Math.round(base0.hp*m/100*(ev?ev.hp:100)/100),atk:Math.round(base0.atk*m/100*(ev?ev.atk:100)/100),def:base0.def,spd:base0.spd
     };
-    const trs=[ (u.cls==="pr"?E.PRISM:CL[u.cls]).trait ].concat(u.tr||[],ev?ev.tr:[]);
+    const trs=[E.traitOf(u)].concat(u.tr||[],ev?ev.tr:[]);
     const slots=Array.from({length:E.maxLvOf(u)-1},(_,i)=>i<u.lv-1?(u.tr[i]?`<div class="s2-tr" title="${esc(E.TRAITS[u.tr[i]])}">${imgTag(`img/trait/${TIMG[u.tr[i]]}.webp`,"")}<br>${TNAME[u.tr[i]]}</div>`:`<div class="s2-tr dim">빈 슬롯</div>`):`<div class="s2-tr lock">🔒</div>`).join("");
     const others=P.army.filter(x=>x.id!==u.id);
     const maxed=u.lv>=E.maxLvOf(u),starring=E.canStar(u);
@@ -391,7 +428,7 @@ function modalHtml(S,P){
     return `<div class="s2-modal"><div class="s2-sheet"><h3>${uName(u)} <span>LV.${u.lv}</span></h3>${starLine}
      <div class="s2-un"><div class="pt">${unitImg(u)}</div><div><div class="s2-xp"><b style="width:${u.lv/E.maxLvOf(u)*100}%"></b></div>${unitStats(stats)}</div></div>
      ${u.fused?`<div class="dim">${fusionTraining(P,u)}</div>`:""}
-     <div class="s3-fuse-entry"><div class="dim">${fusionFull?"합성 기사 보유 한도 ${E.PRISM_MAX}/${E.PRISM_MAX}":"서로 다른 클래스의 전직 LV8 병사 3명"}</div><button class="s2-btn gold sm" id="s3FuseOpen" ${!fusionFull&&distinct>=3?"":"disabled"}>💎 프리즘 합성 ${Math.min(distinct,3)}/3</button></div>
+     <div class="s3-fuse-entry"><div class="dim">${fusionFull?"합성 프리즘 보유 한도 "+E.PRISM_MAX+"/"+E.PRISM_MAX:"서로 다른 클래스의 전직 LV8 병사 3명"}</div><button class="s2-btn gold sm" id="s3FuseOpen">💎 프리즘 합성 ${Math.min(distinct,3)}/3</button></div>
      <div class="dim">기본·전직 특성: ${trs.filter((_,i)=>i===0||i>u.tr.length).map(t=>TNAME[t]).join("·")}<br>계승 특성 슬롯 (레벨마다 한 칸 열려요)</div><div class="s2-trs">${slots}</div>${evoCards}
      <div class="dim">${!maxed?"다른 병사를 골라 이 병사에게 흡수시켜요":starring?"다른 병사를 흡수시키면 별 경험치가 돼요":""}</div><div class="s2-picks">${picks}</div>
      ${src?`<div class="dim" style="margin:4px 0">${uName(src)}를 흡수하면 ${maxed?`별 경험치 <b>+${E.starXpOf(src)}</b>`:`LV ${u.lv} → <b>${u.lv+gain}</b>, 특성을 물려받아요`}</div>`:""}
@@ -445,17 +482,19 @@ function bind(){
   app.querySelectorAll("[data-buy]").forEach(b=>b.onclick=()=>{if(send({t:"buy",i:+b.dataset.buy})){snd("coin");draw()}});
   app.querySelectorAll("[data-src]").forEach(b=>b.onclick=()=>{absorbSrc=absorbSrc===+b.dataset.src?0:+b.dataset.src;snd("tap");draw()});
   const dob=q("#s2Do");if(dob)dob.onclick=()=>{const t=work.P[me].army.find(u=>u.id===sel),toStar=!!t&&t.lv>=E.maxLvOf(t);if(send({t:"absorb",a:absorbSrc,b:sel})){snd("merge");try{FX.banner(toStar?"★ 흡수! 별 경험치":"⚗️ 흡수! 레벨 업","#9be86a")}catch(e){}absorbSrc=0;draw()}};
-  const fuseOpen=q("#s3FuseOpen");if(fuseOpen)fuseOpen.onclick=()=>{fuseIds=[];modal="fuse";snd("tap");draw()};
+  const fuseOpen=q("#s3FuseOpen");if(fuseOpen)fuseOpen.onclick=()=>{fuseIds=[];fuseKind="";modal="fuse";snd("tap");draw()};
   app.querySelectorAll("[data-fuse-unit]").forEach(b=>b.onclick=()=>{
     const id=+b.dataset.fuseUnit;
     fuseIds=fuseIds.includes(id)?fuseIds.filter(x=>x!==id):[...fuseIds,id];
+    fuseKind="";
     snd("tap");draw();
   });
+  app.querySelectorAll("[data-fuse-kind]").forEach(b=>b.onclick=()=>{fuseKind=b.dataset.fuseKind;snd("tap");draw()});
   const fuseBack=q("#s3FuseBack");if(fuseBack)fuseBack.onclick=()=>{modal=modal==="fuseConfirm"?"fuse":"unit";draw()};
   const fusePreview=q("#s3FusePreview");if(fusePreview)fusePreview.onclick=()=>{modal="fuseConfirm";draw()};
   const fuseDo=q("#s3FuseDo");if(fuseDo)fuseDo.onclick=()=>{
-    const r=send({t:"fuse",ids:fuseIds});if(!r)return;
-    sel=r.id;modal="";fuseIds=[];absorbSrc=0;draw();
+    const r=send({t:"fuse",ids:fuseIds,kind:fuseKind});if(!r)return;
+    sel=r.id;modal="";fuseIds=[];fuseKind="";absorbSrc=0;draw();
     snd("relic",1);try{FX.banner("💎 프리즘 합성!","#b7d9ff");FX.confetti()}catch(e){}
   };
   app.querySelectorAll("[data-evo]").forEach(b=>b.onclick=()=>{if(send({t:"evo",id:sel,v:b.dataset.evo})){snd("relic");try{FX.banner("✨ 전직!","#ffd24d")}catch(e){}draw()}});
@@ -591,21 +630,24 @@ function play(field,el,cls,ms=240){
   battleDelay(field,()=>el.classList.remove(cls),ms/speed);
 }
 const impactKind={sw:"sword",bw:"bow",sh:"shield",st:"arcane",sp:"thrust",hs:"charge",pr:"prism"};
+const prismImpact={ranger:"bow",archmage:"arcane",saint:"holy",guardian:"shield",dragoon:"charge"};
 const projectileKind={bow:"arrow",arcane:"orb",fire:"fireball",holy:"light",javelin:"spear",prism:"rainbow"};
 function attackFx(field,u,a,b,attacker,target,dmg,aoe,crit,pierce){
-  const kind=u.cls==="st"&&u.evo==="a"?"fire":u.cls==="st"&&u.evo==="b"?"holy":u.cls==="sp"&&u.evo==="b"?"javelin":impactKind[u.cls];
+  const kind=prismImpact[u.kind]||(u.cls==="st"&&u.evo==="a"?"fire":u.cls==="st"&&u.evo==="b"?"holy":u.cls==="sp"&&u.evo==="b"?"javelin":impactKind[u.cls]);
+  const variant=prismImpact[u.kind]?" prism-"+u.kind:"";
   const magic=["arcane","fire","holy"].includes(kind), ranged=projectileKind[kind], scale=1+u.lv*.035+(u.evo ? .12 : 0);
   const angle=Math.atan2((b.y-a.y)*field.clientHeight,(b.x-a.x)*field.clientWidth);
   const strong=crit||dmg>=u.lv*30+30;
   const impact=()=>{
     const size=(magic?18+aoe/110:kind==="prism"?10+aoe/250:crit?15:11)*scale;
-    burst(field,kind+(crit?" critical":""),b,size,magic?500:360,angle);
+    burst(field,kind+variant+(crit?" critical":""),b,size,magic?500:360,angle);
     if(magic){
-      burst(field,kind+" wave",b,size*1.18,490);
+      burst(field,kind+" wave"+variant,b,size*1.18,490);
       snd("fire_boom",.7);
     }else{
-      if(pierce)burst(field,"piercing",b,size*1.5,290,angle);
+      if(pierce)burst(field,"piercing"+variant,b,size*1.5,290,angle);
       if(kind==="shield"&&u.evo)burst(field,"aura",b,size*1.3,420);
+      if(u.kind==="guardian")burst(field,"shield prism-guardian",b,size*1.8,470);
       snd(aoe?"fire_boom":ranged?"arrow":"melee_hit",.8,.94+Math.random()*.12);
     }
     if(strong)shake(field);
@@ -614,12 +656,12 @@ function attackFx(field,u,a,b,attacker,target,dmg,aoe,crit,pierce){
   };
   if(ranged){
     play(field,attacker,"cast",260);
-    if(magic)burst(field,kind+" cast-ring",a,13*scale,260);
+    if(magic)burst(field,kind+" cast-ring"+variant,a,13*scale,260);
     snd(magic||kind==="prism"?"fire_cast":"arrow",.6,.95+Math.random()*.1);
-    projectile(field,ranged,a,b,(magic?10:7)*scale,angle,impact);
+    projectile(field,ranged+variant,a,b,(magic?10:7)*scale,angle,impact);
   }else{
     play(field,attacker,"atk");
-    if(kind==="charge")burst(field,"rush",a,14*scale,320,angle);
+    if(kind==="charge")burst(field,"rush"+variant,a,14*scale,320,angle);
     battleDelay(field,impact,95/speed);
   }
 }
@@ -655,8 +697,13 @@ function doFx(field,U,ue,ee,[k,i,j,dmg,aoe,crit,pierce]){
   }else if(k===6){
     const a=posOf(field,ue[i]),b=posOf(field,ue[j]);
     if(a&&b){
-      play(field,ue[i],"cast",260);burst(field,"holy cast-ring",a,13,300);
-      burst(field,"healing",b,20,480);dmgNum(field,b,"+"+dmg,"heal");snd("heal",.5);
+      const saint=U[i].kind==="saint";
+      if(!saint||!ue[i].classList.contains("cast")){
+        play(field,ue[i],"cast",260);
+        burst(field,saint?"holy cast-ring prism-saint":"holy cast-ring",a,saint?26:13,360);
+        snd("heal",.5);
+      }
+      burst(field,saint?"healing prism-saint":"healing",b,20,480);dmgNum(field,b,"+"+dmg,"heal");
     }
   }else if(k===7){
     burst(field,"aura",posOf(field,ue[i]),20,480);

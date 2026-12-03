@@ -26,7 +26,8 @@ const ITEM_VALUE = {
 const EVO_CHOICE = { sw: "b", bw: "b", sh: "a", st: "a", sp: "b", hs: "a" };
 const CLASS_VALUE = { sw: 5, bw: 6, sh: 5, st: 9, sp: 7, hs: 6, pr: 6 };
 
-function strongPlan(S, p, { fuse = true } = {}) {
+function strongPlan(S, p, { fuse = true, kind } = {}, engine = E) {
+  const E = engine;
   const T = E.clone(S), P = T.P[p], actions = [];
   function doit(action) {
     const result = E.act(T, p, action);
@@ -98,7 +99,7 @@ function strongPlan(S, p, { fuse = true } = {}) {
     if (best) { doit(best); absorb(); }
   }
   absorb();
-  const fusion = fuse && E.botFusionAction(S, p, P);
+  const fusion = fuse && E.botFusionAction(S, p, P, kind);
   if (fusion) doit(fusion);
   if (S.w >= 3) buyGear(S.w < 8 ? 8 : 3, S.w < 8 ? 0 : 40);
   if (S.w >= 8) {
@@ -139,8 +140,13 @@ function options(argv) {
       case "--summary": o.summary = true; break;
       case "--no-verify": o.verify = false; break;
       case "--no-fuse": o.fuse = false; break;
+      case "--kind":
+        o.kind = argv[++i];
+        if (!E.PRISM_KINDS.includes(o.kind)) throw new Error("잘못된 합성 종류 " + o.kind);
+        break;
+      case "--legacy-engine": o.legacyEngine = argv[++i]; break;
       case "--help":
-        console.log("node slotdef3/tools/sim.js [--seeds 30] [--start 1] [--np 1,2,4] [--bots weak,basic,strong] [--summary] [--no-verify] [--no-fuse]");
+        console.log("node slotdef3/tools/sim.js [--seeds 30] [--start 1] [--np 1,2,4] [--bots weak,basic,strong] [--summary] [--no-verify] [--no-fuse] [--kind KIND] [--legacy-engine PATH]");
         return null;
       default: throw new Error("알 수 없는 옵션 " + argv[i]);
     }
@@ -155,7 +161,11 @@ function play(np, seed, plan, stats, opts, captures) {
   let reached = 0, firstFusion = 0;
   while (!S.over && !S.cleared) {
     const w = S.w, retry = S.tries > 0, actions = S.P.map((_, p) => plan(S, p, opts));
-    if (!firstFusion && actions.some(as => as.some(a => a.t === "fuse"))) firstFusion = w + 1;
+    for (const a of actions.flat()) {
+      if (a.t !== "fuse") continue;
+      if (!firstFusion) firstFusion = w + 1;
+      stats.kinds[a.kind] = (stats.kinds[a.kind] || 0) + 1;
+    }
     if (captures) log.push(actions);
     const lives = S.lives, start = performance.now();
     const result = E.resolve(S, actions);
@@ -351,8 +361,8 @@ function checkRangeAndSupport() {
   assert.deepEqual([timeout.win, timeout.leaks, timeout.timedOut, S.w, S.lives], [false, 0, true, 9, S.maxLives - 1]);
 }
 
-function checkFusion() {
-  const S = E.setup(2, 3), [P, mate] = S.P;
+function checkLegacyGrowth() {
+  const S = Object.assign(E.setup(2, 3), { fusionFrom: 999 }), [P, mate] = S.P;
   const add = (p, cls, evo = "a", lv = E.AWAKEN_MAX) => {
     const { id } = E.addUnit(S, p, cls, cls === "pr");
     return Object.assign(S.P[p].army.find(u => u.id === id), { evo, lv });
@@ -454,6 +464,123 @@ function checkFusion() {
   assert.equal(P.gold, gold + 50);
 }
 
+function checkTypedFusion() {
+  const S = E.setup(1, 3), P = S.P[0];
+  const fill = () => {
+    for (const cls of E.CLS) {
+      if (P.army.some(u => u.cls === cls)) continue;
+      const { id } = E.addUnit(S, 0, cls);
+      Object.assign(P.army.find(u => u.id === id), { lv: 8, evo: "a", star: 3 });
+    }
+  };
+  const fuse = (kind, ...classes) => E.act(S, 0, { t: "fuse", kind, ids: classes.map(cls => P.army.find(u => u.cls === cls).id) });
+  P.army = [];
+  fill();
+  assert.deepEqual(E.fusionKinds(["sw", "bw", "st"]), ["ranger", "archmage"]);
+  assert.deepEqual(E.fusionKinds(["sw", "sh", "st"]), ["saint"]);
+  assert.deepEqual(E.fusionKinds(["bw", "sh", "sp"]), []);
+  assert.deepEqual(E.fusionKinds(["sw", "st", "hs"]), []);
+  const before = E.clone(S);
+  assert.equal(fuse(undefined, "sw", "sp", "bw").err, "fusionRecipe");
+  assert.equal(fuse("guardian", "sw", "sp", "bw").err, "fusionRecipe");
+  assert.equal(fuse("archmage", "bw", "sh", "sp").err, "fusionRecipe");
+  assert.deepEqual(S, before);
+  for (const kind of E.PRISM_KINDS) {
+    const copy = E.clone(S), [a, b] = E.PRISM_RECIPES[kind].required;
+    const material = E.CLS.find(cls => cls !== a && cls !== b);
+    const ids = [a, b, material].map(cls => copy.P[0].army.find(u => u.cls === cls).id);
+    const { id } = E.act(copy, 0, { t: "fuse", kind, ids });
+    const u = copy.P[0].army.find(u => u.id === id);
+    assert.deepEqual([u.cls, u.kind, u.lv, u.star], ["pr", kind, 5, 3]);
+    const old = Object.assign(E.clone(S), { fusionFrom: 1 });
+    const prior = E.act(old, 0, { t: "fuse", ids });
+    const knight = E.buildUnits(old).find(u => u.id === prior.id);
+    const stats = E.buildUnits(copy).find(u => u.id === id);
+    switch (kind) {
+      case "knight":
+        assert.deepEqual(stats, { ...knight, kind });
+        break;
+      case "ranger":
+        assert.ok(stats.rng > knight.rng && stats.atk > knight.atk && stats.tr.includes("pierce"));
+        break;
+      case "archmage":
+        assert.ok(stats.rng > knight.rng && stats.hp < knight.hp && stats.tr.includes("splash"));
+        break;
+      case "saint":
+        assert.ok(stats.heal);
+        break;
+      case "guardian":
+        assert.ok(stats.hp > knight.hp && stats.def > knight.def);
+        break;
+      case "dragoon":
+        assert.ok(stats.spd < knight.spd && stats.tr.includes("pierce"));
+        break;
+    }
+    const fight = E.fight(copy, true);
+    assert.equal(fight.units.find(u => u.id === id).kind, kind);
+  }
+
+  const jackpot = E.addUnit(S, 0, "pr", true);
+  assert.ok(jackpot.id);
+  S.fusionFrom = 1;
+  const legacy = fuse(undefined, "sw", "st", "hs");
+  assert.ok(legacy.id);
+  assert.equal(E.fusionKindOf(P.army.find(u => u.id === legacy.id)), "knight");
+  S.turn = 1;
+  fill();
+  assert.equal(fuse("knight", "sw", "sp", "bw").err, "fusionOwned");
+  assert.ok(fuse("ranger", "sw", "bw", "sp").id);
+  assert.equal(E.fusionLimitReached(P), false);
+  for (const cls of ["sw", "bw"]) {
+    const { id } = E.addUnit(S, 0, cls);
+    Object.assign(P.army.find(u => u.id === id), { lv: 8, evo: "a" });
+  }
+  assert.ok(fuse("archmage", "bw", "st", "sw").id);
+  assert.equal(E.act(S, 0, { t: "fuse", kind: "guardian", ids: [] }).err, "fusionCap");
+}
+
+function compareLegacyEngine(old, plan) {
+  let turns = 0, fusions = 0;
+  for (const np of [1, 2, 4]) {
+    for (const seed of [2, 7]) {
+      const prev = old.setup(np, seed), next = E.setup(np, seed);
+      const legacyWaves = seed === 7;
+      next.fusionFrom = 999;
+      prev.growFrom = next.growFrom = seed === 7 ? 30 : 0;
+      while (!prev.over && !prev.cleared) {
+        const actions = prev.P.map((_, p) => plan(prev, p));
+        fusions += actions.flat().filter(a => a.t === "fuse").length;
+        // 저장처럼 행동을 직렬화하고 구·신 엔진의 전투 프레임과 전투 이후 상태를 비교한다.
+        const log = JSON.parse(JSON.stringify(actions));
+        assert.deepEqual(E.resolve(next, log, { frames: true, legacyWaves }), old.resolve(prev, log, { frames: true, legacyWaves }));
+        const { fusionFrom, ...state } = next;
+        assert.deepEqual(state, prev);
+        turns++;
+      }
+    }
+  }
+  // 구현 당시 봇이 만들기 어려웠던 동일 기사 3명과 필수 쌍이 없는 재료 조합도 재생한다.
+  const prev = old.setup(1, 1);
+  prev.P[0].army = [];
+  const roster = ["sw", "st", "hs", "bw", "sh", "sp", "sw", "st", "hs"];
+  prev.P[0].cores.push("compass");
+  const ids = roster.map(cls => {
+    const { id } = old.addUnit(prev, 0, cls);
+    Object.assign(prev.P[0].army.find(u => u.id === id), { lv: 8, evo: "a", star: 3 });
+    return id;
+  });
+  const next = Object.assign(E.clone(prev), { fusionFrom: 1 });
+  const log = [0, 3, 6].map(i => ({ t: "fuse", ids: ids.slice(i, i + 3) }));
+  assert.deepEqual(E.resolve(next, [log], { frames: true }), old.resolve(prev, [log], { frames: true }));
+  assert.equal(next.P[0].army.filter(u => E.fusionKindOf(u) === "knight").length, 3);
+  const { fusionFrom, ...state } = next;
+  assert.deepEqual(state, prev);
+  turns++;
+  fusions += log.length;
+  assert.ok(fusions > 0);
+  console.log(`89ead6d 재생 일치 · ${turns}턴, 기존 합성 행동 ${fusions}건 (전체 전투 프레임 포함)`);
+}
+
 function main() {
   const opts = options(process.argv.slice(2));
   if (!opts) return;
@@ -462,14 +589,19 @@ function main() {
     checkStagger();
     checkRetries();
     checkRangeAndSupport();
-    checkFusion();
+    checkLegacyGrowth();
+    checkTypedFusion();
+    if (opts.legacyEngine) {
+      const previous = require(require("node:path").resolve(opts.legacyEngine));
+      compareLegacyEngine(previous, (S, p) => strongPlan(S, p, {}, previous));
+    }
   }
   const summaries = [], details = [], replay = new Map();
   for (const [bot, plan] of Object.entries(PLANS)) {
     if (!opts.bots.includes(bot)) continue;
     for (const np of opts.np) {
       const stats = { waves: Array.from({ length: E.WAVES_N }, () => ({ entered: 0, wins: 0, retries: 0, loss: 0, timedOut: 0 })),
-        times: [], reached: [], firstFusions: [], cleared: 0, maxEnemies: 0 };
+        times: [], reached: [], firstFusions: [], kinds: {}, cleared: 0, maxEnemies: 0 };
       let best;
       for (let seed = opts.start; seed < opts.start + opts.seeds; seed++) {
         const capture = play(np, seed, plan, stats, opts, opts.verify && bot === opts.bots.at(-1));
@@ -486,6 +618,7 @@ function main() {
         도달_최대: Math.max(...reached), 재도전: waves.reduce((sum, w) => sum + w.retries, 0), 보스_패배: defeated("j") + defeated("b"), 일반_패배: defeated("n"), 적_최대: stats.maxEnemies, 타임아웃: waves.reduce((sum, w) => sum + w.timedOut, 0),
         처리_P95_ms: quantile(times, 0.95).toFixed(2), 처리_최대_ms: times.reduce((a, b) => Math.max(a, b), 0).toFixed(2) });
       if (stats.firstFusions.length) console.log(`${bot}, np=${np} 첫 합성 (시드:웨이브) ${stats.firstFusions.map(pair => pair.join(":")).join(", ")}`);
+      if (stats.firstFusions.length) console.log(`${bot}, np=${np} 합성 종류 ${JSON.stringify(stats.kinds)}`);
       if (!opts.summary) {
         const distribution = Object.fromEntries([...new Set(reached)].sort((a, b) => a - b).map(w => [w, reached.filter(x => x === w).length]));
         console.log(`\n${bot}, np=${np} — 마지막으로 진입한 웨이브별 횟수 ${JSON.stringify(distribution)}`);

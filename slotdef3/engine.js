@@ -1,7 +1,7 @@
 /* 슬롯 디펜스 3 규칙 엔진 (순수 함수 · 시드 고정 · 정수 계산 → 모든 기기에서 같은 결과)
  *  S = setup(np, seed)
  *  웨이브마다: 각자 준비 단계 행동 목록 → resolve(S, actsByPlayer, {frames}) 로 한꺼번에 처리(행동 적용 → 자동 전투 → 보상 → 다음 웨이브 준비)
- *  행동: {t:"spin"} {t:"nudge",col,dir} {t:"absorb",a,b} {t:"fuse",ids} {t:"evo",id,v} {t:"move",id,x,y} {t:"buy",i} {t:"shopRe"} {t:"train",cls} {t:"core",i} {t:"rerollCore"}
+ *  행동: {t:"spin"} {t:"nudge",col,dir} {t:"absorb",a,b} {t:"fuse",ids,kind} {t:"evo",id,v} {t:"move",id,x,y} {t:"buy",i} {t:"shopRe"} {t:"train",cls} {t:"core",i} {t:"rerollCore"}
  *  슬롯: 3x3 · 같은 심볼 3개가 가로3/세로3/대각2 줄을 이루면 그 클래스 유닛 1기 소환 · 9칸 전부 같으면 잭팟(프리즘 기사)
  */
 (function (root, factory) {
@@ -44,6 +44,20 @@
   };
   const PRISM = { name: "프리즘 기사", hp: 700, atk: 40, def: 5, spd: 6, rng: 1600, x: 3000, trait: "splash", role: "melee" };
   const FUSED_PRISM = { ...PRISM, def: 6, rng: 900, spd: 8 };
+  const PRISM_RECIPES = {
+    knight: { ...FUSED_PRISM, required: ["sw", "sp"], description: "근접 범위 공격 · 균형형" },
+    ranger: { ...FUSED_PRISM, name: "프리즘 명궁", required: ["sw", "bw"], description: "원거리 물리 강타 · 화살 관통",
+      def: 3, rng: 4100, trait: "pierce", role: "ranged", hpMul: .72, atkMul: 1.8 },
+    archmage: { ...FUSED_PRISM, name: "프리즘 대마도사", required: ["bw", "st"], description: "원거리 광역 마법 · 낮은 체력",
+      def: 2, rng: 3500, spd: 11, trait: "splash", role: "magic", hpMul: .55, atkMul: .94 },
+    saint: { ...FUSED_PRISM, name: "프리즘 성녀", required: ["st", "sh"], description: "주변 부대 회복 · 원거리 지원",
+      def: 4, rng: 2800, trait: "heal", role: "support", hpMul: .8, atkMul: .8 },
+    guardian: { ...FUSED_PRISM, name: "프리즘 수호자", required: ["sh", "hs"], description: "높은 체력과 방어 · 전열 유지",
+      def: 22, rng: 525, spd: 10, trait: "guard", role: "tank", hpMul: 1.37, atkMul: .85, move: 60 },
+    dragoon: { ...FUSED_PRISM, name: "프리즘 용기병", required: ["sp", "hs"], description: "빠른 돌격 · 창 관통",
+      rng: 1325, spd: 6, trait: "pierce", hpMul: 1.06, atkMul: 1.14, move: 82 }
+  };
+  const PRISM_KINDS = Object.keys(PRISM_RECIPES);
   const TRAITS = {
     crit: "4번째 공격마다 치명타(×2)", pierce: "뒤의 적도 함께 관통", guard: "방어력 +2", splash: "주변 적에게 범위 피해",
     thorns: "맞을 때 반사 피해", swift: "공격 속도 +15%", aura: "아군을 천천히 회복", heal: "가장 다친 아군을 치료"
@@ -296,6 +310,7 @@
   const maxLvOf = u => u.evo || u.cls === "pr" ? AWAKEN_MAX : MAXLV;
   // 별 승급·프리즘 추가 성장은 growFrom 턴부터 적용한다(이전 저장 기록은 옛 규칙으로 재생).
   const grown = S => S.turn >= (S.growFrom || 0);
+  const typedFusion = S => S.turn >= (S.fusionFrom || 0);
   const lvCap = (S, u) => u.cls === "pr" && !grown(S) ? MAXLV : maxLvOf(u);
   const canStar = u => u.lv >= maxLvOf(u) && (!!u.evo || u.cls === "pr") && (u.star || 0) < STAR_MAX;
   const starNeed = u => (u.star || 0) + 1;
@@ -332,7 +347,8 @@
     const idx = P.army.filter(u => u.cls === (prism ? "pr" : cls)).length;
     const u = newUnit(S, P, cls, p, idx, prism); P.army.push(u); return { id: u.id };
   }
-  function traitOf(u) { return (u.cls === "pr" ? PRISM : CLASSES[u.cls]).trait; }
+  const fusionKindOf = u => u.fused ? u.kind || "knight" : undefined;
+  function traitOf(u) { return (u.cls === "pr" ? PRISM_RECIPES[u.kind] || PRISM : CLASSES[u.cls]).trait; }
 
   // 흡수(직접·자동) 공통: 열린 슬롯에 아직 없는 특성을 채우고, 새로 얻은 것을 돌려준다.
   function inherit(B, traits) {
@@ -344,21 +360,47 @@
   const canFuse = u => u.lv === AWAKEN_MAX && (u.evo === "a" || u.evo === "b") && CLS.includes(u.cls);
   function fusionCandidates(P) { return P.army.filter(canFuse); }
   function fusionLimitReached(P, limit = PRISM_MAX) { return P.army.filter(u => u.fused).length >= limit; }
-  function readyFusion(P) {
+  function fusionKinds(classes) {
+    if (classes.length !== 3 || new Set(classes).size !== 3 || !classes.every(cls => CLS.includes(cls))) return [];
+    return PRISM_KINDS.filter(kind => PRISM_RECIPES[kind].required.every(cls => classes.includes(cls)));
+  }
+  const hasFusionKind = (P, kind) => P.army.some(u => fusionKindOf(u) === kind);
+  function readyFusion(S, P, preferredKind) {
     if (P.army.length < 8 || fusionLimitReached(P, 1)) return null;
     const byClass = new Map();
-    for (const u of fusionCandidates(P)) if (!byClass.has(u.cls)) byClass.set(u.cls, u.id);
-    const materials = [...byClass.entries()].slice(0, 3);
+    for (const u of fusionCandidates(P)) if (!byClass.has(u.cls)) byClass.set(u.cls, u);
+    const classes = [...byClass.keys()];
     // 두 자리를 다시 채울 수 있는 편성과 훈련을 먼저 갖춘다.
-    const trainTotal = materials.reduce((sum, [cls]) => sum + P.train[cls], 0);
-    return materials.length === 3 && trainTotal >= 18 * 3 ? { t: "fuse", ids: materials.map(([, id]) => id) } : null;
+    const trained = materials => materials.reduce((sum, cls) => sum + P.train[cls], 0) >= 18 * 3;
+    if (!typedFusion(S)) {
+      const materials = classes.slice(0, 3);
+      return materials.length === 3 && trained(materials)
+        ? { t: "fuse", ids: materials.map(cls => byClass.get(cls).id) } : null;
+    }
+    for (let i = 0; i < classes.length - 2; i++) {
+      for (let j = i + 1; j < classes.length - 1; j++) {
+        for (let k = j + 1; k < classes.length; k++) {
+          const materials = [classes[i], classes[j], classes[k]];
+          if (!trained(materials)) continue;
+          const kinds = fusionKinds(materials);
+          const kind = preferredKind ? kinds.find(v => v === preferredKind) : kinds[0];
+          if (kind) {
+            const units = materials.map(cls => byClass.get(cls));
+            if (PRISM_RECIPES[kind].rng > 1500) units.sort((a, b) => a.x - b.x);
+            return { t: "fuse", ids: units.map(u => u.id), kind };
+          }
+        }
+      }
+    }
+    return null;
   }
-  function botFusionAction(S, p, prepared) {
+  function botFusionAction(S, p, prepared, preferredKind) {
     // 협동 봇은 한 전열을 먼저 교체하고 나머지 좌석의 기존 편성을 유지한다.
-    if (S.np > 1 && (S.P.some(P => fusionLimitReached(P, 1)) || S.P.findIndex(readyFusion) !== p)) return null;
-    return readyFusion(prepared);
+    if (S.np > 1 && (S.P.some(P => fusionLimitReached(P, 1)) ||
+      S.P.findIndex(P => readyFusion(S, P, preferredKind)) !== p)) return null;
+    return readyFusion(S, prepared, preferredKind);
   }
-  function fusionPower(materials, knight) {
+  function fusionPower(materials, unit) {
     let totalHp = 0, largestHp = 0, damagePerTick = 0;
     for (const u of materials) {
       const base = CLASSES[u.cls], evo = EVO[u.cls][u.evo], level = lvMul(u.lv);
@@ -370,13 +412,14 @@
       const crit = traits.includes("crit") ? 1.25 : 1;
       damagePerTick += base.atk * level * evo.atk / 10000 * crit / interval;
     }
-    const interval = Math.round(FUSED_PRISM.spd * (knight.tr.includes("swift") ? 0.85 : 1)) + 1;
-    const crit = knight.tr.includes("crit") ? 1.25 : 1;
+    const base = PRISM_RECIPES[unit.kind] || FUSED_PRISM;
+    const interval = Math.round(base.spd * (unit.tr.includes("swift") ? 0.85 : 1)) + 1;
+    const crit = unit.tr.includes("crit") ? 1.25 : 1;
     const level = lvMul(MAXLV);
     // 재료의 기본 전투력을 합치고, 최종 레벨·장비·훈련은 buildUnits에서 한 번만 적용한다.
     return {
-      hp: Math.max(largestHp, totalHp * 60 / 100) * 100 / level,
-      atk: damagePerTick * interval / crit * 35 / 100 * 100 / level
+      hp: Math.max(largestHp, totalHp * 60 / 100) * 100 / level * (base.hpMul ?? 1),
+      atk: damagePerTick * interval / crit * 35 / 100 * 100 / level * (base.atkMul ?? 1)
     };
   }
   function trainingMultiplier(P, u) {
@@ -425,9 +468,13 @@
         if (!materials.every(u => u && canFuse(u))) return { err: "fuse" };
         const classes = materials.map(u => u.cls);
         if (new Set(classes).size !== 3) return { err: "fuse" };
+        const typed = typedFusion(S);
+        if (typed && !fusionKinds(classes).includes(a.kind)) return { err: "fusionRecipe" };
+        if (typed && hasFusionKind(P, a.kind)) return { err: "fusionOwned" };
         const [first] = materials;
         const unit = newUnit(S, P, "pr", p, 0, true);
         Object.assign(unit, { lv: MAXLV, x: first.x, y: first.y, fused: classes });
+        if (typed) unit.kind = a.kind;
         for (const u of materials) inherit(unit, [traitOf(u), ...(u.tr || []), ...EVO[u.cls][u.evo].tr]);
         unit.fusionPower = fusionPower(materials, unit);
         const star = grown(S) ? Math.floor(materials.reduce((sum, u) => sum + (u.star || 0), 0) / 3) : 0;
@@ -550,13 +597,13 @@
     S.P.forEach((P, p) => {
       const ba = 100 + itemSum(P, "atk") + (hasCore(P, "banner") ? 12 : 0), bh = 100 + itemSum(P, "hp"), bd = itemSum(P, "def"), bs = itemSum(P, "spd");
       P.army.forEach((u, i) => {
-        const base = u.fused ? { ...FUSED_PRISM, ...u.fusionPower } : u.cls === "pr" ? PRISM : CLASSES[u.cls], ev = u.evo ? EVO[u.cls][u.evo] : null, m = lvMul(u.lv);
+        const base = u.fused ? { ...(PRISM_RECIPES[u.kind] || FUSED_PRISM), ...u.fusionPower } : u.cls === "pr" ? PRISM : CLASSES[u.cls], ev = u.evo ? EVO[u.cls][u.evo] : null, m = lvMul(u.lv);
         const tr = [traitOf(u)].concat(u.tr || [], ev ? ev.tr : []);
         let spd = base.spd * (ev ? ev.spd : 100) / 100; spd = spd * (100 - bs) / 100; if (tr.indexOf("swift") >= 0) spd = spd * 85 / 100;
         const tm = trainingMultiplier(P, u) * (100 + STAR_BONUS * (u.star || 0)) / 100;
         const hp = Math.round(base.hp * m / 100 * (ev ? ev.hp : 100) / 100 * bh / 100 * (u.hpx || 100) / 100 * tm / 100);
         us.push({
-          id: u.id, p, cls: u.cls, evo: u.evo, lv: u.lv, x: Math.max(300, u.x), y: u.y, hp, mhp: hp, ...(u.fused ? { fused: true } : {}),
+          id: u.id, p, cls: u.cls, evo: u.evo, lv: u.lv, x: Math.max(300, u.x), y: u.y, hp, mhp: hp, ...(u.fused ? { fused: true } : {}), ...(u.kind ? { kind: u.kind } : {}),
           atk: Math.round(base.atk * m / 100 * (ev ? ev.atk : 100) / 100 * ba / 100 * tm / 100), def: base.def + bd + (tr.indexOf("guard") >= 0 ? 2 * tr.filter(t => t === "guard").length : 0),
           spd: Math.max(2, Math.round(spd)), rng: base.rng + (ev && ev.rng ? Math.round(base.rng * ev.rng / 100) - base.rng : 0), cd: 3 + ((i + p + 1) % 3), tr,
           heal: tr.indexOf("heal") >= 0, aura: tr.indexOf("aura") >= 0, thorns: tr.indexOf("thorns") >= 0, hits: 0, alive: 1
@@ -566,7 +613,7 @@
     return us;
   }
   function fight(S, withFrames, legacyWaves) {
-    const units = buildUnits(S), wave = waveFor(S, legacyWaves), E = [], frames = [], init = units.map(u => ({ id: u.id, p: u.p, cls: u.cls, evo: u.evo, lv: u.lv, x: u.x, y: u.y, mhp: u.mhp, ...(u.fused ? { fused: true } : {}) }));
+    const units = buildUnits(S), wave = waveFor(S, legacyWaves), E = [], frames = [], init = units.map(u => ({ id: u.id, p: u.p, cls: u.cls, evo: u.evo, lv: u.lv, x: u.x, y: u.y, mhp: u.mhp, ...(u.fused ? { fused: true } : {}), ...(u.kind ? { kind: u.kind } : {}) }));
     let spawn = 0, summons = 0, leaks = 0, kills = 0, t = 0, ev = [];
     function captureFrame() {
       const finished = new Set(ev.filter(v => v[0] === 3 || v[0] === 5).map(v => v[1]));
@@ -621,9 +668,23 @@
         // 이동: 근접은 적에게 붙고, 원거리는 사거리 안쪽까지 전진해서 (근접 뒤에서) 싸운다
         { let ne = null, nd = 1e9; for (const e of E) if (e.alive && e.x > u.x - 200) { const d = e.x - u.x; if (d < nd) { nd = d; ne = e; } }
           const ranged = u.rng > 1500, stop = u.rng - (ranged ? 100 : 50);
-          if (ne && nd > (ranged ? u.rng : stop) && u.x < 9500) u.x += Math.min(40, nd - stop); }
+          if (ne && nd > (ranged ? u.rng : stop) && u.x < 9500) {
+            const moved = Math.min(PRISM_RECIPES[u.kind]?.move || 40, nd - stop);
+            u.x += moved;
+            if (u.kind === "dragoon") u.charge = Math.min(600, (u.charge || 0) + moved);
+          } }
         if (u.cd > 0) { u.cd--; continue; }
-        if (u.heal) {
+        if (u.kind === "saint") {
+          let healed = false;
+          for (const o of units) {
+            if (!o.alive || o.hp >= o.mhp || Math.abs(o.x - u.x) > 3400) continue;
+            const am = Math.min(o.mhp - o.hp, Math.round(o.mhp * .015 + u.atk * (o === u ? .2 : .36)));
+            o.hp += am;
+            healed = true;
+            if (withFrames) ev.push([6, u.id, o.id, am]);
+          }
+          if (healed) { u.cd = u.spd; continue; }
+        } else if (u.heal) {
           let tg = null, br = 101;
           for (const o of units) if (o.alive && o.hp < o.mhp && Math.abs(o.x - u.x) <= 3000) { const r = o.hp * 100 / o.mhp; if (r < br) { br = r; tg = o; } }
           if (tg) { const am = Math.max(4, Math.round(u.atk * 1.4)); tg.hp = Math.min(tg.mhp, tg.hp + am); u.cd = u.spd; if (withFrames) ev.push([6, u.id, tg.id, am]); continue; }
@@ -631,14 +692,26 @@
         let tg = null, bd = 1e9;
         for (const e of E) if (e.alive && e.x > u.x - 200) { const d = e.x - u.x; if (d <= u.rng && d < bd) { bd = d; tg = e; } }
         if (!tg) continue;
-        u.hits++; let dm = dmgOf(u.atk, tg.def), crit = 0; if (u.tr.indexOf("crit") >= 0 && u.hits % 4 === 0) { dm *= 2; crit = 1; }
-        const aoe = u.tr.indexOf("splash") >= 0 ? (u.tr.filter(x => x === "splash").length > 1 ? 1100 : 700) : 0, hit = [tg];
-        if (aoe) { for (const e of E) if (e.alive && e !== tg && Math.abs(e.x - tg.x) <= aoe) hit.push(e); }
-        else if (u.tr.indexOf("pierce") >= 0) { let nx = null, nd = 1e9; for (const e of E) if (e.alive && e !== tg && e.x > tg.x && e.x - tg.x < 1600 && e.x - tg.x < nd) { nd = e.x - tg.x; nx = e; } if (nx) hit.push(nx); }
+        u.hits++; let dm = dmgOf(u.atk, u.kind === "archmage" ? Math.floor(tg.def / 2) : tg.def), crit = 0; if (u.tr.indexOf("crit") >= 0 && u.hits % 4 === 0) { dm *= 2; crit = 1; }
+        if (u.kind === "dragoon" && u.charge) {
+          dm += Math.round(dm * u.charge / 1500);
+          u.charge = 0;
+        }
+        const prismPierce = u.kind === "ranger" || u.kind === "dragoon";
+        const aoe = u.kind === "archmage" ? 1100 : u.tr.includes("splash") ? (u.tr.filter(x => x === "splash").length > 1 ? 1100 : 700) : 0;
+        const hit = [tg];
+        if ((prismPierce || !aoe) && u.tr.includes("pierce")) {
+          let nx = null, nd = u.kind === "ranger" ? 1900 : 1600;
+          for (const e of E) if (e.alive && e.x > tg.x && e.x - tg.x < nd) { nd = e.x - tg.x; nx = e; }
+          if (nx) hit.push(nx);
+        }
+        const pierced = hit.length > 1;
+        if (aoe) { for (const e of E) if (e.alive && Math.abs(e.x - tg.x) <= aoe && !hit.includes(e)) hit.push(e); }
         hit.forEach((e, k) => {
-          const d = hitEnemy(e, k === 0 ? dm : Math.max(1, Math.round(dm * 6 / 10)));
+          const secondary = prismPierce && (!pierced || k > 1) ? 3 : 6;
+          const d = hitEnemy(e, k === 0 ? dm : Math.max(1, Math.round(dm * secondary / 10)));
           if (withFrames) {
-            if (k === 0) ev.push([1, u.id, e.i, d, aoe, crit, !aoe && hit.length > 1]); else ev.push([9, e.i, d]);
+            if (k === 0) ev.push([1, u.id, e.i, d, aoe, crit, pierced]); else ev.push([9, e.i, d]);
           }
           killEnemy(e, d);
         });
@@ -772,5 +845,5 @@
     return acts;
   }
 
-  return { WAVES_N, STAGES, stageOf, ENEMY_ABILITIES, TICK_MAX, LANE, CLS, CLASSES, EVO, PRISM, TRAITS, CORES, CORE_IDS, ITEMS, ENEMIES, WAVES, LINES, WILD, MAXLV, AWAKEN_MAX, TRAIN_MAX, STAR_MAX, STAR_BONUS, PRISM_MAX, canStar, starNeed, starXpOf, maxLvOf, setup, clone, act, resolve, fight, waveSpec, waveFor, summonKind, evalGrid, botPlan, spinCost, freeSpins, nudgeMax, capOf, lvMul, hasCore, itemCount, itemMaxed, trainCost, trainingMultiplier, shopReCost, buildUnits, addUnit, activeCls, fusionCandidates, fusionLimitReached, botFusionAction };
+  return { WAVES_N, STAGES, stageOf, ENEMY_ABILITIES, TICK_MAX, LANE, CLS, CLASSES, EVO, PRISM, TRAITS, CORES, CORE_IDS, ITEMS, ENEMIES, WAVES, LINES, WILD, MAXLV, AWAKEN_MAX, TRAIN_MAX, STAR_MAX, STAR_BONUS, PRISM_MAX, PRISM_RECIPES, PRISM_KINDS, typedFusion, fusionKindOf, fusionKinds, hasFusionKind, traitOf, canStar, starNeed, starXpOf, maxLvOf, setup, clone, act, resolve, fight, waveSpec, waveFor, summonKind, evalGrid, botPlan, spinCost, freeSpins, nudgeMax, capOf, lvMul, hasCore, itemCount, itemMaxed, trainCost, trainingMultiplier, shopReCost, buildUnits, addUnit, activeCls, fusionCandidates, fusionLimitReached, botFusionAction };
 });
