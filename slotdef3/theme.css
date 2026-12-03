@@ -598,3 +598,16 @@ body.s2 #bgMenuBtn{top:max(calc(var(--vh,100dvh) * .082),env(safe-area-inset-top
 /* 별 승급 표시 */
 .s3-star{font-style:normal;color:#ffd24d;text-shadow:0 1px 2px #000}
 .s3-star-line{margin:2px 0 6px;font-size:13px}.s3-star-line b{color:#ffd24d;letter-spacing:1px;font-size:16px}
+
+/* 그림이 작게 그려진 초반 적을 아군과 비슷한 크기로 보여 준다(발 위치 기준 확대, 대형·보스 칸은 제외) */
+.s2-e:not(.big) .bd[data-k="e1"] .sp,.s2-e:not(.big) .bd[data-k="e1"]:not(.sheet) img.spr{transform:scale(2.5);transform-origin:50% 90%}
+.s2-e:not(.big) .bd[data-k="e2"] .sp,.s2-e:not(.big) .bd[data-k="e2"]:not(.sheet) img.spr{transform:scale(2.3);transform-origin:50% 90%}
+.s2-e:not(.big) .bd[data-k="e3"] .sp,.s2-e:not(.big) .bd[data-k="e3"]:not(.sheet) img.spr{transform:scale(1.8);transform-origin:50% 90%}
+.s2-e:not(.big) .bd[data-k="e4"] .sp,.s2-e:not(.big) .bd[data-k="e4"]:not(.sheet) img.spr{transform:scale(1.7);transform-origin:50% 90%}
+.s2-e:not(.big) .bd[data-k="e5"] .sp,.s2-e:not(.big) .bd[data-k="e5"]:not(.sheet) img.spr{transform:scale(1.35);transform-origin:50% 90%}
+.s2-e:not(.big) .bd[data-k="e6"] .sp,.s2-e:not(.big) .bd[data-k="e6"]:not(.sheet) img.spr{transform:scale(1.45);transform-origin:50% 90%}
+.s2-e:not(.big) .bd[data-k="e7"] .sp,.s2-e:not(.big) .bd[data-k="e7"]:not(.sheet) img.spr{transform:scale(1.75);transform-origin:50% 90%}
+.s2-e:not(.big) .bd[data-k="d1"] .sp,.s2-e:not(.big) .bd[data-k="d1"]:not(.sheet) img.spr{transform:scale(1.8);transform-origin:50% 86%}
+.s2-e:not(.big) .bd[data-k="d2"] .sp,.s2-e:not(.big) .bd[data-k="d2"]:not(.sheet) img.spr{transform:scale(1.35);transform-origin:50% 73%}
+.s2-e:not(.big) .bd[data-k="d3"] .sp,.s2-e:not(.big) .bd[data-k="d3"]:not(.sheet) img.spr{transform:scale(1.5);transform-origin:50% 71%}
+.s2-e:not(.big) .bd[data-k="d5"] .sp,.s2-e:not(.big) .bd[data-k="d5"]:not(.sheet) img.spr{transform:scale(1.45);transform-origin:50% 71%}
