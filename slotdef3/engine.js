@@ -11,6 +11,8 @@
   "use strict";
   const WAVES_N = 100, LANE = 10000, TICK_MAX = 1050, MAXLV = 5, AWAKEN_MAX = 8, WILD = 6, GAP = 5;
   const ITEM_CAP = 3, TRAIN_MAX = 35;
+  const LATE_HP = 50, LATE_ATK = 16;
+  const STAR_MAX = 5, STAR_BONUS = 10, PRISM_MAX = 3;
   const EARLY_NORMAL_HP = [1080, 1900, 3200, 3800, 3000, 5600, 6800, 8300, 10500, 8100];
   const OPENING_HP_RATE = [76, 84, 92];
   const OPENING_ATTACK_RATE = [83, 89, 95];
@@ -291,7 +293,21 @@
     if (cs9.length && cs9.every(v => v === cs9[0]) && cs9.length >= 5) jack = cs9[0];
     return { lines, jack };
   }
-  const maxLvOf = u => u.evo && u.cls !== "pr" ? AWAKEN_MAX : MAXLV;
+  const maxLvOf = u => u.evo || u.cls === "pr" ? AWAKEN_MAX : MAXLV;
+  // 별 승급·프리즘 추가 성장은 growFrom 턴부터 적용한다(이전 저장 기록은 옛 규칙으로 재생).
+  const grown = S => S.turn >= (S.growFrom || 0);
+  const lvCap = (S, u) => u.cls === "pr" && !grown(S) ? MAXLV : maxLvOf(u);
+  const canStar = u => u.lv >= maxLvOf(u) && (!!u.evo || u.cls === "pr") && (u.star || 0) < STAR_MAX;
+  const starNeed = u => (u.star || 0) + 1;
+  // 흡수되는 병사의 경험치: 레벨 + 이미 별에 쌓은 경험치(별이 사라지지 않게)
+  const starXpOf = u => u.lv + (u.star || 0) * ((u.star || 0) + 1) / 2 + (u.sxp || 0);
+  function addStarXp(u, n) {
+    const before = u.star || 0;
+    u.star = before; u.sxp = (u.sxp || 0) + n;
+    while (u.star < STAR_MAX && u.sxp >= starNeed(u)) { u.sxp -= starNeed(u); u.star++; }
+    if (u.star >= STAR_MAX) u.sxp = 0;
+    return u.star - before;
+  }
   function lvMul(lv) { return 100 + 30 * (lv - 1); }
   function newUnit(S, P, cls, p, idx, prism) {
     const base = prism ? PRISM : CLASSES[cls];
@@ -304,8 +320,13 @@
   function addUnit(S, p, cls, prism) {
     const P = S.P[p], cap = capOf(P);
     if (P.army.length >= cap) { // 가득 차면 같은 클래스(없으면 가장 낮은 레벨)에 자동 흡수
-      let t = P.army.filter(u => u.cls === (prism ? "pr" : cls) && u.lv < maxLvOf(u)).sort((a, b) => b.lv - a.lv)[0] || P.army.filter(u => u.lv < maxLvOf(u)).sort((a, b) => a.lv - b.lv)[0];
-      if (t) { t.lv = Math.min(maxLvOf(t), t.lv + 1); const got = inherit(t, [traitOf({ cls: prism ? "pr" : cls })]); return { auto: t.id, tr: got }; }
+      const kind = prism ? "pr" : cls;
+      let t = P.army.filter(u => u.cls === kind && u.lv < lvCap(S, u)).sort((a, b) => b.lv - a.lv)[0] || P.army.filter(u => u.lv < lvCap(S, u)).sort((a, b) => a.lv - b.lv)[0];
+      if (t) { t.lv = Math.min(lvCap(S, t), t.lv + 1); const got = inherit(t, [traitOf({ cls: kind })]); return { auto: t.id, tr: got }; }
+      if (grown(S)) { // 올릴 레벨이 없으면 별 경험치: 같은 클래스 우선, 없으면 별이 가장 적은 병사
+        const stars = P.army.filter(canStar).sort((a, b) => (b.cls === kind) - (a.cls === kind) || (a.star || 0) - (b.star || 0) || (b.sxp || 0) - (a.sxp || 0));
+        if (stars[0]) { const up = addStarXp(stars[0], 1); return { star: stars[0].id, up }; }
+      }
       P.gold += 50; return { full: 1, refund: 50 };
     }
     const idx = P.army.filter(u => u.cls === (prism ? "pr" : cls)).length;
@@ -322,9 +343,9 @@
 
   const canFuse = u => u.lv === AWAKEN_MAX && (u.evo === "a" || u.evo === "b") && CLS.includes(u.cls);
   function fusionCandidates(P) { return P.army.filter(canFuse); }
-  function fusionLimitReached(P) { return P.army.some(u => u.fused); }
+  function fusionLimitReached(P, limit = PRISM_MAX) { return P.army.filter(u => u.fused).length >= limit; }
   function readyFusion(P) {
-    if (P.army.length < 8 || fusionLimitReached(P)) return null;
+    if (P.army.length < 8 || fusionLimitReached(P, 1)) return null;
     const byClass = new Map();
     for (const u of fusionCandidates(P)) if (!byClass.has(u.cls)) byClass.set(u.cls, u.id);
     const materials = [...byClass.entries()].slice(0, 3);
@@ -334,7 +355,7 @@
   }
   function botFusionAction(S, p, prepared) {
     // 협동 봇은 한 전열을 먼저 교체하고 나머지 좌석의 기존 편성을 유지한다.
-    if (S.np > 1 && (S.P.some(fusionLimitReached) || S.P.findIndex(readyFusion) !== p)) return null;
+    if (S.np > 1 && (S.P.some(P => fusionLimitReached(P, 1)) || S.P.findIndex(readyFusion) !== p)) return null;
     return readyFusion(prepared);
   }
   function fusionPower(materials, knight) {
@@ -384,15 +405,21 @@
       case "absorb": {
         const A = P.army.find(u => u.id === a.a), B = P.army.find(u => u.id === a.b);
         if (!A || !B || A === B) return { err: "unit" };
-        if (B.lv >= maxLvOf(B)) return { err: "max" };
-        const gain = Math.min(A.lv, maxLvOf(B) - B.lv);
+        if (B.lv >= lvCap(S, B)) {
+          if (!grown(S) || !canStar(B)) return { err: "max" };
+          const up = addStarXp(B, starXpOf(A));
+          inherit(B, [traitOf(A)].concat(A.tr || []));
+          P.army.splice(P.army.indexOf(A), 1);
+          return { ok: 1, gain: 0, up };
+        }
+        const gain = Math.min(A.lv, lvCap(S, B) - B.lv);
         B.lv += gain;
         inherit(B, [traitOf(A)].concat(A.tr || []));
         P.army.splice(P.army.indexOf(A), 1);
         return { ok: 1, gain };
       }
       case "fuse": {
-        if (fusionLimitReached(P)) return { err: "fusionCap" };
+        if (fusionLimitReached(P, grown(S) ? PRISM_MAX : 1)) return { err: "fusionCap" };
         if (!Array.isArray(a.ids) || a.ids.length !== 3 || new Set(a.ids).size !== 3) return { err: "fuse" };
         const materials = Array.from(a.ids, id => P.army.find(u => u.id === id));
         if (!materials.every(u => u && canFuse(u))) return { err: "fuse" };
@@ -403,6 +430,8 @@
         Object.assign(unit, { lv: MAXLV, x: first.x, y: first.y, fused: classes });
         for (const u of materials) inherit(unit, [traitOf(u), ...(u.tr || []), ...EVO[u.cls][u.evo].tr]);
         unit.fusionPower = fusionPower(materials, unit);
+        const star = grown(S) ? Math.floor(materials.reduce((sum, u) => sum + (u.star || 0), 0) / 3) : 0;
+        if (star) unit.star = star;
         P.army = P.army.flatMap(u => u === first ? [unit] : materials.includes(u) ? [] : [u]);
         return { ok: 1, id: unit.id };
       }
@@ -497,15 +526,19 @@
     const openingAttack = w < 10 ? 100 : (OPENING_ATTACK_RATE[opening] ?? 100);
     const attackPct = w < 20 ? 48 + Math.floor(w / 3) : Math.min(100, 55 + Math.floor((w - 20) * 9 / 4));
     const attackBonus = Math.floor(Math.max(0, w - 16) * 43 / 100) + Math.floor(allies * Math.max(0, w - 16) / 21);
+    // 별 승급·프리즘 성장만큼 후반 적을 강하게 한다(41웨이브부터 35웨이브에 걸쳐 증가).
+    const starRamp = grown(S) ? Math.max(0, Math.min(35, w - 39)) : 0;
+    const lateHp = 100 + Math.floor(LATE_HP * starRamp / 35), lateAtk = 100 + Math.floor(LATE_ATK * starRamp / 35);
     const out = [];
     groups.forEach(([id, cnt]) => {
       const enemy = ENEMIES[id];
       const boss = enemy.leak === 99;
-      const hpm = boss ? Math.round(bossHp / enemy.hp) : normalHp;
+      const hpm = Math.round((boss ? bossHp / enemy.hp : normalHp) * lateHp / 100);
       const bossAttack = boss ? Math.max(0, w - 39) * allies : 0;
       const royalAttack = boss && w === WAVES_N - 1 ? 325 * allies + 20 * Math.max(0, allies - 1) : 0;
       const pct = Math.floor(attackPct * (boss && w < 20 ? 75 : openingAttack) / 100) + (boss ? 0 : soloPressure);
-      for (let i = 0; i < cnt; i++) out.push({ id, hpm, attackBonus: attackBonus + bossAttack + royalAttack, attackPct: pct });
+      const atkPct = Math.floor(pct * lateAtk / 100);
+      for (let i = 0; i < cnt; i++) out.push({ id, hpm, attackBonus: attackBonus + bossAttack + royalAttack, attackPct: atkPct });
     });
     // 일반 적 순서만 시드로 섞고 보스는 마지막에 둔다.
     const r = rngOf(S.seed, 700 + S.w, 0, 0);
@@ -520,7 +553,7 @@
         const base = u.fused ? { ...FUSED_PRISM, ...u.fusionPower } : u.cls === "pr" ? PRISM : CLASSES[u.cls], ev = u.evo ? EVO[u.cls][u.evo] : null, m = lvMul(u.lv);
         const tr = [traitOf(u)].concat(u.tr || [], ev ? ev.tr : []);
         let spd = base.spd * (ev ? ev.spd : 100) / 100; spd = spd * (100 - bs) / 100; if (tr.indexOf("swift") >= 0) spd = spd * 85 / 100;
-        const tm = trainingMultiplier(P, u);
+        const tm = trainingMultiplier(P, u) * (100 + STAR_BONUS * (u.star || 0)) / 100;
         const hp = Math.round(base.hp * m / 100 * (ev ? ev.hp : 100) / 100 * bh / 100 * (u.hpx || 100) / 100 * tm / 100);
         us.push({
           id: u.id, p, cls: u.cls, evo: u.evo, lv: u.lv, x: Math.max(300, u.x), y: u.y, hp, mhp: hp, ...(u.fused ? { fused: true } : {}),
@@ -739,5 +772,5 @@
     return acts;
   }
 
-  return { WAVES_N, STAGES, stageOf, ENEMY_ABILITIES, TICK_MAX, LANE, CLS, CLASSES, EVO, PRISM, TRAITS, CORES, CORE_IDS, ITEMS, ENEMIES, WAVES, LINES, WILD, MAXLV, AWAKEN_MAX, TRAIN_MAX, maxLvOf, setup, clone, act, resolve, fight, waveSpec, waveFor, summonKind, evalGrid, botPlan, spinCost, freeSpins, nudgeMax, capOf, lvMul, hasCore, itemCount, itemMaxed, trainCost, trainingMultiplier, shopReCost, buildUnits, addUnit, activeCls, fusionCandidates, fusionLimitReached, botFusionAction };
+  return { WAVES_N, STAGES, stageOf, ENEMY_ABILITIES, TICK_MAX, LANE, CLS, CLASSES, EVO, PRISM, TRAITS, CORES, CORE_IDS, ITEMS, ENEMIES, WAVES, LINES, WILD, MAXLV, AWAKEN_MAX, TRAIN_MAX, STAR_MAX, STAR_BONUS, PRISM_MAX, canStar, starNeed, starXpOf, maxLvOf, setup, clone, act, resolve, fight, waveSpec, waveFor, summonKind, evalGrid, botPlan, spinCost, freeSpins, nudgeMax, capOf, lvMul, hasCore, itemCount, itemMaxed, trainCost, trainingMultiplier, shopReCost, buildUnits, addUnit, activeCls, fusionCandidates, fusionLimitReached, botFusionAction };
 });

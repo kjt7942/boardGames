@@ -580,3 +580,7 @@ body.s2 #bgMenuBtn{top:max(calc(var(--vh,100dvh) * .082),env(safe-area-inset-top
 }
 .s3-fuse-picks .s2-pick small{color:#2a1830;font-weight:700;opacity:1}
 .s3-fuse-picks .s2-pick:disabled{opacity:.45}
+
+/* 별 승급 표시 */
+.s3-star{font-style:normal;color:#ffd24d;text-shadow:0 1px 2px #000}
+.s3-star-line{margin:2px 0 6px;font-size:13px}.s3-star-line b{color:#ffd24d;letter-spacing:1px;font-size:16px}

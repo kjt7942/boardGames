@@ -78,7 +78,7 @@ function strongPlan(S, p, { fuse = true } = {}) {
 
   if (S.w >= 8) buyGear(7, P.army.length < E.capOf(P) ? 100 : 35);
   for (let i = 0; i < 16; i++) {
-    const full = P.army.length >= E.capOf(P) && P.army.every(u => u.lv >= E.maxLvOf(u) && (u.evo || u.cls === "pr"));
+    const full = P.army.length >= E.capOf(P) && P.army.every(u => u.lv >= E.maxLvOf(u) && (u.evo || u.cls === "pr") && !E.canStar(u));
     const free = P.spins < E.freeSpins(P);
     if (!free && (full || P.gold - E.spinCost(S, P) < (S.w < 8 ? 60 : 120))) break;
     if (E.act(T, p, { t: "spin" }).err) break;
@@ -315,6 +315,9 @@ function checkRetries() {
   const boss = E.setup(1, 1);
   while (boss.w < E.WAVES_N - 1 && !boss.over) E.resolve(boss, [strongPlan(boss, 0)]);
   assert.equal(boss.w, E.WAVES_N - 1);
+  // 패배 처리를 확인하는 시험이므로 별 승급분은 빼고 싸운다.
+  boss.growFrom = Infinity;
+  boss.P[0].army.forEach(u => delete u.star);
   const oldWave = E.waveFor(boss);
   const bossLives = boss.lives, bossLoss = E.resolve(boss, [strongPlan(boss, 0)], { frames: true });
   const lastFrame = bossLoss.frames.at(-1), [, breachedId] = lastFrame.ev.find(([type]) => type === 5);
@@ -395,7 +398,7 @@ function checkFusion() {
   const roster = E.buildUnits(S);
   const { id } = E.act(S, 0, action);
   const knight = P.army.find(u => u.id === id);
-  assert.deepEqual([P.army.length, knight.lv, knight.x, knight.y, E.maxLvOf(knight)], [5, 5, 1870, 2, 5]);
+  assert.deepEqual([P.army.length, knight.lv, knight.x, knight.y, E.maxLvOf(knight)], [5, 5, 1870, 2, 8]);
   assert.deepEqual(knight.fused, ["sh", "st", "sw"]);
   assert.deepEqual(knight.tr, ["guard", "swift", "aura", "heal"]);
   const stats = E.buildUnits(S).find(u => u.id === id);
@@ -424,21 +427,31 @@ function checkFusion() {
 
   const recruit = add(0, "sp"), rider = add(0, "hs");
   const secondFusion = { t: "fuse", ids: [otherSh.id, recruit.id, rider.id] };
-  const capped = E.clone(S);
-  assert.deepEqual(E.act(S, 0, secondFusion), { err: "fusionCap" });
-  assert.deepEqual(S, capped);
+  // 업데이트 전 턴의 기록은 옛 규칙(프리즘 1명·LV5, 별 없음)으로 재생한다.
+  const old = Object.assign(E.clone(S), { growFrom: 999 }), oldBefore = E.clone(old);
+  assert.deepEqual(E.act(old, 0, secondFusion), { err: "fusionCap" });
+  assert.deepEqual(old, oldBefore);
+  assert.deepEqual(E.act(old, 0, { t: "absorb", a: sh.id, b: knight.id }), { err: "unit" });
+  assert.deepEqual(E.act(old, 0, { t: "absorb", a: rider.id, b: knight.id }), { err: "max" });
   assert.equal(E.fusionLimitReached(mate), false);
-  const jackpot = add(0, "pr", "", 1);
-  assert.equal(E.act(S, 0, { t: "absorb", a: jackpot.id, b: lowerLv.id }).gain, 1);
-  assert.ok(lowerLv.tr.includes("splash"));
-  const secondJackpot = add(0, "pr", "", 1);
-  while (P.army.length < E.capOf(P)) add(0, "st", "", 1);
-  assert.equal(E.addUnit(S, 0, "pr", true).auto, secondJackpot.id);
-  assert.equal(secondJackpot.lv, 2);
-  assert.equal(knight.lv, E.MAXLV);
-  assert.equal(E.act(S, 0, { t: "absorb", a: knight.id, b: secondJackpot.id }).ok, 1);
   assert.ok(E.act(S, 0, secondFusion).id);
-  assert.equal(P.army.filter(u => u.fused).length, 1);
+  assert.equal(P.army.filter(u => u.fused).length, 2);
+  assert.equal(E.fusionLimitReached(P), false);
+
+  // 별 승급: 만렙 병사만 대상, 다음 별에는 별 번호만큼의 경험치가 필요하다.
+  P.army = [];
+  const star = add(0, "sw"), food = add(0, "bw", "", 3);
+  const plain = E.buildUnits(S).find(u => u.id === star.id);
+  assert.deepEqual(E.act(S, 0, { t: "absorb", a: food.id, b: star.id }), { ok: 1, gain: 0, up: 2 });
+  assert.deepEqual([star.star, star.sxp, star.lv], [2, 0, 8]);
+  assert.ok(E.buildUnits(S).find(u => u.id === star.id).atk > plain.atk);
+  while (P.army.length < E.capOf(P)) add(0, "st");
+  assert.equal(E.addUnit(S, 0, "sw").star, star.id);
+  assert.equal(star.sxp, 1);
+  for (const u of P.army) u.star = E.STAR_MAX;
+  const gold = P.gold;
+  assert.equal(E.addUnit(S, 0, "sw").full, 1);
+  assert.equal(P.gold, gold + 50);
 }
 
 function main() {
