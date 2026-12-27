@@ -44,14 +44,19 @@ run({
     slots.forEach((p, i) => [[15, 19], [16, 20]].forEach(([w, f], h) => {
       const q = trail[i * 2 + h];
       while (q.length && now - q[0].t > 180) q.shift();
-      if (!p || p[w].v < .4) return;
-      const pt = { x: p[w].x + (p[f].x - p[w].x) * .8, y: p[w].y + (p[f].y - p[w].y) * .8, t: now }, z = q.at(-1);
+      if (!p || p[w].v < .5) return;
+      const pt = { x: p[w].x + (p[f].x - p[w].x) * .5, y: p[w].y + (p[f].y - p[w].y) * .5, t: now }, z = q.at(-1);
       if (!z || z.x !== pt.x || z.y !== pt.y) q.push(pt); else z.t = now;
     }));
     for (const b of balls) {
       b.y -= b.s * dt; b.a += dt; b.x = b.x0 + Math.sin(b.a * 1.7) * R * .3;
       const r = R * (b.bomb ? .85 : b.k * 1.2);
-      const hit = [0, 1].some(h => { const q = trail[b.i * 2 + h], z = q.at(-1); return z && near(b, q.at(-2) || z, z) < r; });
+      const hands = [0, 1].map(h => trail[b.i * 2 + h]).filter(q => q.length);
+      let hit;
+      if (b.bomb) {           // 폭탄은 손이 확실히 0.12초 이상 닿아 있을 때만 터진다 (스치거나 떨려서 터지지 않게)
+        const on = hands.some(q => Math.hypot(q.at(-1).x - b.x, q.at(-1).y - b.y) < r * .75);
+        b.on = on ? (b.on || 0) + dt : 0; hit = b.on > .12;
+      } else hit = hands.some(q => near(b, q.at(-2) || q.at(-1), q.at(-1)) < r);
       if (hit && b.y < H) {
         b.dead = true; let d;
         if (b.bomb) { d = -3; combo[b.i] = 0; shake = now + 350; beep([140, 80, 50], .12, "sawtooth", .3); navigator.vibrate?.(200); }

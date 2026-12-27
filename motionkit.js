@@ -1,6 +1,6 @@
 // 몸동작 게임 공용 모듈: 카메라 + 자세 인식(MediaPipe) + 메뉴/소리. 영상은 기기 안에서만 처리하고 전송하지 않는다.
 const CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
-const MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+const MODEL = k => `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_${k}/float16/1/pose_landmarker_${k}.task`;
 const CSS = `html,body{margin:0;height:100%;background:#111;color:#fff;font-family:sans-serif;overflow:hidden}
 canvas{width:100%;height:100%;object-fit:contain;display:block}
 #menu{position:fixed;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:#000b;text-align:center;padding:16px;box-sizing:border-box;overflow:auto}
@@ -8,6 +8,18 @@ canvas{width:100%;height:100%;object-fit:contain;display:block}
 #menu button{font-size:22px;padding:14px 30px;border:0;border-radius:40px;background:#fc3;color:#222}
 #menu a{color:#cde;margin:0 8px}
 #quit{position:fixed;right:12px;bottom:12px;width:48px;height:48px;border:0;border-radius:50%;background:#0008;color:#fff;font-size:22px;display:none}`;
+
+// 흔들림 보정(One Euro 필터): 가만히 있으면 강하게 눌러 주고, 빠르게 움직이면 바로 따라간다
+export function smooth(old, p, dt, unit, base) {
+  const k = hz => 1 / (1 + 1 / (2 * Math.PI * hz * dt));
+  return p.map((q, i) => {
+    const o = old?.[i]; if (!o) return { ...q, dx: 0, dy: 0 };
+    const sure = q.v < .5 ? .3 : 1, kd = k(1.5);       // 잘 안 보이는 관절은 덜 믿는다
+    const dx = o.dx + kd * ((q.x - o.x) / unit / dt - o.dx), dy = o.dy + kd * ((q.y - o.y) / unit / dt - o.dy);
+    const a = k((base + 9 * Math.max(0, Math.hypot(dx, dy) - .35)) * sure);
+    return { x: o.x + a * (q.x - o.x), y: o.y + a * (q.y - o.y), v: o.v + .5 * (q.v - o.v), dx, dy };
+  });
+}
 
 let ac;
 export function beep(freqs, len = .1, type = "triangle", vol = .2) {
@@ -37,8 +49,18 @@ export function run(game) {
 <div><a href="../balloon/">🎈 풍선</a><a href="../wallfit/">🧱 벽 통과</a><a href="../fruit/">🍎 과일</a></div></div>`;
   const $ = s => document.querySelector(s), c = $("canvas"), v = $("video"), g = c.getContext("2d");
   const menu = $("#menu"), msg = $("#msg"), quit = $("#quit");
-  let lm, busy = false, playing = false, players = 1, people = [], lastV = -1, lastDet = 0, fps = 0, prev = 0, ready = 0, tick = 0;
+  let lm, busy = false, playing = false, players = 1, people = [], lastV = -1, lastDet = 0, stamp = 0, fps = 0, prev = 0, ready = 0, tick = 0;
 
+  const detect = () => lm.detectForVideo(v, stamp = Math.max(stamp + 1, performance.now())).landmarks;
+  // 같은 사람을 이어서 추적하며 보정
+  function track(found, W, H, dt) {
+    const c = p => ({ x: (p[11].x + p[12].x) / 2, y: (p[11].y + p[12].y) / 2 }), U = Math.min(W, H), rest = [...people];
+    return found.map(p => {
+      const a = c(p), d = rest.map(o => { const b = c(o); return Math.hypot(a.x - b.x, a.y - b.y); }), i = d.indexOf(Math.min(...d));
+      const old = i >= 0 && d[i] < U * .35 && dt < .5 ? rest.splice(i, 1)[0] : null;
+      return smooth(old, p, Math.max(dt, .005), U, players === 1 ? 1.4 : 1);
+    });
+  }
   async function setup() {
     if (!v.srcObject) {
       msg.textContent = "카메라 켜는 중…";
@@ -50,9 +72,16 @@ export function run(game) {
       msg.textContent = "동작 인식 불러오는 중… (처음엔 조금 걸려요)";
       const { FilesetResolver, PoseLandmarker } = await import(CDN + "/vision_bundle.mjs");
       const files = await FilesetResolver.forVisionTasks(CDN + "/wasm");
-      const make = delegate => PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: "VIDEO", numPoses: 2 });
-      lm = await make("GPU").catch(() => make("CPU"));
+      const make = (kind, delegate) => PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: MODEL(kind), delegate }, runningMode: "VIDEO", numPoses: players });
+      const load = kind => make(kind, "GPU").catch(() => make(kind, "CPU"));
+      // 정확한 모델을 먼저 쓰고, 이 기기에서 느리면 가벼운 모델로 바꾼다
+      lm = await load("full");
+      msg.textContent = "기기 속도 확인 중…";
+      for (let i = 0; i < 3; i++) detect();
+      const t = performance.now(); for (let i = 0; i < 6; i++) detect();
+      if ((performance.now() - t) / 6 > 45) { lm.close(); lm = null; lm = await load("lite"); }
     }
+    await lm.setOptions({ numPoses: players });   // 1명일 때만 엔진 자체 흔들림 보정이 켜진다
   }
   function stop(text) {
     playing = false; menu.style.display = "flex"; quit.style.display = "none"; msg.textContent = text;
@@ -63,9 +92,10 @@ export function run(game) {
     try {
       ac ??= new AudioContext(); ac.resume();
       document.documentElement.requestFullscreen?.().catch(() => {});
+      players = +b.dataset.n; people = [];
       await setup();
       navigator.wakeLock?.request("screen").catch(() => {});
-      players = +b.dataset.n; menu.style.display = "none"; quit.style.display = "block";
+      menu.style.display = "none"; quit.style.display = "block";
       ready = 0; playing = "ready";
     } catch (e) {
       msg.textContent = e.name === "NotAllowedError" ? "카메라 권한이 필요해요. 주소창 왼쪽 아이콘에서 카메라를 허용해 주세요." : "시작 실패: " + e.message;
@@ -82,12 +112,12 @@ export function run(game) {
   }
   function frame(now) {
     requestAnimationFrame(frame);
-    if (!lm || v.readyState < 2) return;
+    if (!lm || busy || v.readyState < 2) return;
     const W = v.videoWidth, H = v.videoHeight, dt = Math.min((now - prev) / 1000, .05); prev = now;
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
     if (v.currentTime !== lastV) {
       lastV = v.currentTime;
-      people = lm.detectForVideo(v, now).landmarks.map(p => p.map(q => ({ x: (1 - q.x) * W, y: q.y * H, v: q.visibility ?? 1 })));
+      people = track(detect().map(p => p.map(q => ({ x: (1 - q.x) * W, y: q.y * H, v: q.visibility ?? 1 }))), W, H, (now - lastDet) / 1000);
       fps = fps * .9 + 100 / Math.max(now - lastDet, 1); lastDet = now;
     }
     g.save(); g.translate(W, 0); g.scale(-1, 1); g.drawImage(v, 0, 0, W, H); g.restore();
@@ -101,7 +131,7 @@ export function run(game) {
         if (!ready) { ready = now; tick = 4; }
         const left = 3 - Math.floor((now - ready) / 1000);
         if (left < tick) { tick = left; beep(left > 0 ? 440 : 880, .15); }
-        if (left > 0) { label(g, "뒤로 물러나 준비하세요", W / 2, H * .2, Math.min(U * .07, W * .06)); label(g, left, W / 2, H * .5, U * .3, "#fe5"); }
+        if (left > 0) { label(g, H > W ? "가로로 돌리면 더 넓어요" : "뒤로 물러나 준비하세요", W / 2, H * .2, Math.min(U * .07, W * .06)); label(g, left, W / 2, H * .5, U * .3, "#fe5"); }
         else { playing = true; game.start(players, now, W, H); }
       }
     }
