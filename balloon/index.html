@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>몸으로 풍선 터뜨리기</title>
+<style>
+html,body{margin:0;height:100%;background:#111;color:#fff;font-family:sans-serif;overflow:hidden}
+canvas{width:100%;height:100%;object-fit:contain;display:block}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:#000b;text-align:center;padding:16px}
+button{font-size:22px;padding:14px 30px;border:0;border-radius:40px;background:#ffcc33;color:#222}
+</style></head><body>
+<canvas id="c"></canvas><video id="v" playsinline muted hidden></video>
+<div id="menu"><h2 style="margin:0">🎈 풍선 터뜨리기</h2>
+<div id="msg">폰을 세워 두고 2~3걸음 물러나세요.<br>손으로 풍선을 터뜨리고, 💣은 피하세요! (30초)</div>
+<button data-n="1">1인</button><button data-n="2">2인 대결 (왼쪽 vs 오른쪽)</button></div>
+<script type="module">
+const $=s=>document.querySelector(s),v=$('#v'),c=$('#c'),g=c.getContext('2d'),menu=$('#menu'),msg=$('#msg');
+const CDN='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+let lm,players=1,balls=[],score=[0,0],end=0,spawn=0,playing=false,hands=[],lastT=-1,fps=0,prev=performance.now();
+async function setup(){
+  if(!v.srcObject){
+    msg.textContent='카메라 켜는 중…';
+    v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}}});
+    await v.play();
+  }
+  if(!lm){
+    msg.textContent='동작 인식 불러오는 중… (처음엔 조금 걸려요)';
+    const {FilesetResolver,PoseLandmarker}=await import(CDN+'/vision_bundle.mjs');
+    const files=await FilesetResolver.forVisionTasks(CDN+'/wasm');
+    lm=await PoseLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',delegate:'GPU'},runningMode:'VIDEO',numPoses:2});
+  }
+}
+document.querySelectorAll('button').forEach(b=>b.onclick=async()=>{
+  try{
+    await setup();
+    players=+b.dataset.n;balls=[];score=[0,0];end=performance.now()+30000;playing=true;menu.style.display='none';
+  }catch(e){msg.textContent='시작 실패: '+e.message}
+});
+function frame(now){
+  requestAnimationFrame(frame);
+  if(!lm||v.readyState<2)return;
+  const W=v.videoWidth,H=v.videoHeight;
+  if(c.width!==W||c.height!==H){c.width=W;c.height=H}
+  const dt=Math.min((now-prev)/1000,.05);prev=now;
+  if(v.currentTime!==lastT){
+    lastT=v.currentTime;
+    const r=lm.detectForVideo(v,now);
+    hands=r.landmarks.flatMap(p=>[[15,19],[16,20]].filter(([w])=>(p[w].visibility??1)>.5).map(([w,i])=>({x:(1-(p[w].x+p[i].x)/2)*W,y:(p[w].y+p[i].y)/2*H})));
+    fps=fps*.9+.1/Math.max(dt,.001);
+  }
+  g.save();g.translate(W,0);g.scale(-1,1);g.drawImage(v,0,0,W,H);g.restore();
+  const R=Math.min(W,H)*.075;
+  if(playing){
+    if(now>spawn){
+      spawn=now+650/players;
+      const side=players===2?(balls.n=(balls.n||0)+1)%2:0;
+      const bw=W/players;
+      balls.push({x:side*bw+R+Math.random()*(bw-2*R),y:H+R,s:H*(.22+Math.random()*.18),bomb:Math.random()<.15,hue:Math.random()*360});
+    }
+    for(const b of balls){
+      b.y-=b.s*dt;
+      if(hands.some(h=>Math.hypot(h.x-b.x,h.y-b.y)<R*1.25)){
+        const p=players===2&&b.x>W/2?1:0;
+        score[p]=Math.max(0,score[p]+(b.bomb?-3:1));b.dead=true;
+        navigator.vibrate?.(30);
+      }
+    }
+    const n=balls.n;balls=balls.filter(b=>!b.dead&&b.y>-R);balls.n=n;
+    if(now>end){
+      playing=false;menu.style.display='flex';
+      msg.textContent=players===1?`점수: ${score[0]}점`:`왼쪽 ${score[0]} : ${score[1]} 오른쪽 — ${score[0]===score[1]?'무승부':score[0]>score[1]?'왼쪽 승리!':'오른쪽 승리!'}`;
+    }
+  }
+  g.textAlign='center';g.textBaseline='middle';
+  for(const b of balls){
+    if(b.bomb){g.font=`${R*1.8}px sans-serif`;g.fillText('💣',b.x,b.y)}
+    else{g.fillStyle=`hsla(${b.hue},90%,60%,.9)`;g.beginPath();g.ellipse(b.x,b.y,R*.85,R,0,0,7);g.fill()}
+  }
+  g.fillStyle='#ffee00';for(const h of hands){g.beginPath();g.arc(h.x,h.y,R*.25,0,7);g.fill()}
+  g.font=`bold ${H*.05}px sans-serif`;g.fillStyle='#fff';g.strokeStyle='#000';g.lineWidth=5;
+  const text=(t,x,y)=>{g.strokeText(t,x,y);g.fillText(t,x,y)};
+  if(playing){
+    text(Math.ceil((end-now)/1000)+'초',W/2,H*.05);
+    text(score[0]+'점',W*.15,H*.05);
+    if(players===2){text(score[1]+'점',W*.85,H*.05);g.fillStyle='#fff8';g.fillRect(W/2-2,H*.1,4,H)}
+    g.fillStyle='#fff';
+  }
+  g.font=`${H*.025}px sans-serif`;text(`인식 ${Math.round(fps)}fps · 손 ${hands.length}`,W/2,H*.97);
+}
+requestAnimationFrame(frame);
+</script></body></html>
