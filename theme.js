@@ -277,3 +277,12 @@
     }
   });
 })();
+
+// 접속자 집계(GoatCounter): 게임별 경로로 센다. 주소 뒤에 붙는 값(방 코드 등)은 경로에 넣지 않는다
+(() => {
+  window.goatcounter = { path: location.pathname.replace(/index\.html$/, "") };
+  const s = document.createElement("script");
+  s.async = true; s.src = "https://gc.zgo.at/count.js";
+  s.dataset.goatcounter = "https://kjt7942.goatcounter.com/count";
+  document.head.append(s);
+})();
