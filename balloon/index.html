@@ -1,90 +1,83 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>몸으로 풍선 터뜨리기</title>
-<style>
-html,body{margin:0;height:100%;background:#111;color:#fff;font-family:sans-serif;overflow:hidden}
-canvas{width:100%;height:100%;object-fit:contain;display:block}
-#menu{position:fixed;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:#000b;text-align:center;padding:16px}
-button{font-size:22px;padding:14px 30px;border:0;border-radius:40px;background:#ffcc33;color:#222}
-</style></head><body>
-<canvas id="c"></canvas><video id="v" playsinline muted hidden></video>
-<div id="menu"><h2 style="margin:0">🎈 풍선 터뜨리기</h2>
-<div id="msg">폰을 세워 두고 2~3걸음 물러나세요.<br>손으로 풍선을 터뜨리고, 💣은 피하세요! (30초)</div>
-<button data-n="1">1인</button><button data-n="2">2인 대결 (왼쪽 vs 오른쪽)</button></div>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>몸으로 풍선 터뜨리기</title></head><body>
 <script type="module">
-const $=s=>document.querySelector(s),v=$('#v'),c=$('#c'),g=c.getContext('2d'),menu=$('#menu'),msg=$('#msg');
-const CDN='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-let lm,players=1,balls=[],score=[0,0],end=0,spawn=0,playing=false,hands=[],lastT=-1,fps=0,prev=performance.now();
-async function setup(){
-  if(!v.srcObject){
-    msg.textContent='카메라 켜는 중…';
-    v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}}});
-    await v.play();
-  }
-  if(!lm){
-    msg.textContent='동작 인식 불러오는 중… (처음엔 조금 걸려요)';
-    const {FilesetResolver,PoseLandmarker}=await import(CDN+'/vision_bundle.mjs');
-    const files=await FilesetResolver.forVisionTasks(CDN+'/wasm');
-    lm=await PoseLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',delegate:'GPU'},runningMode:'VIDEO',numPoses:2});
-  }
+import { run, beep, label, versus } from "../motionkit.js";
+const TIME = 45, RUSH = 10;
+let n, t0, balls, bits, pops, next, score, combo, trail, shake;
+const near = (p, a, b) => {      // 손이 지나간 선분과 풍선 사이 거리: 빠르게 휘둘러도 놓치지 않게
+  const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+};
+function balloon(g, b, R) {
+  const r = R * b.k, s = Math.sin(b.a * 2) * r * .15;
+  g.strokeStyle = "#fffa"; g.lineWidth = R * .04; g.beginPath(); g.moveTo(b.x, b.y + r * 1.15); g.quadraticCurveTo(b.x + s * 2, b.y + r * 1.7, b.x - s, b.y + r * 2.2); g.stroke();
+  const col = b.gold ? ["#fff7c2", "#ffc400", "#c98a00"] : [`hsl(${b.hue},100%,82%)`, `hsl(${b.hue},88%,56%)`, `hsl(${b.hue},80%,38%)`];
+  const f = g.createRadialGradient(b.x - r * .3, b.y - r * .4, r * .08, b.x, b.y, r * 1.2); col.forEach((c, i) => f.addColorStop([0, .45, 1][i], c));
+  g.fillStyle = f; g.beginPath(); g.ellipse(b.x, b.y, r * .88, r, 0, 0, 7); g.fill();
+  g.beginPath(); g.moveTo(b.x, b.y + r * .95); g.lineTo(b.x - r * .14, b.y + r * 1.17); g.lineTo(b.x + r * .14, b.y + r * 1.17); g.fill();
+  g.fillStyle = "#fffc"; g.beginPath(); g.ellipse(b.x - r * .36, b.y - r * .45, r * .12, r * .22, .6, 0, 7); g.fill();
+  if (b.gold) label(g, "+5", b.x, b.y, r * .7);
 }
-document.querySelectorAll('button').forEach(b=>b.onclick=async()=>{
-  try{
-    await setup();
-    players=+b.dataset.n;balls=[];score=[0,0];end=performance.now()+30000;playing=true;menu.style.display='none';
-  }catch(e){msg.textContent='시작 실패: '+e.message}
+function bomb(g, b, R) {
+  const r = R * .85;
+  g.strokeStyle = "#c9a26b"; g.lineWidth = r * .13; g.beginPath(); g.moveTo(b.x + r * .5, b.y - r * .75); g.quadraticCurveTo(b.x + r * .8, b.y - r * 1.3, b.x + r * 1.15, b.y - r * 1.1); g.stroke();
+  g.fillStyle = Math.sin(b.a * 25) > 0 ? "#fe5" : "#f63"; g.beginPath(); g.arc(b.x + r * 1.15, b.y - r * 1.1, r * .2, 0, 7); g.fill();
+  const f = g.createRadialGradient(b.x - r * .35, b.y - r * .4, r * .05, b.x, b.y, r); f.addColorStop(0, "#889"); f.addColorStop(.4, "#334"); f.addColorStop(1, "#111");
+  g.fillStyle = f; g.strokeStyle = "#f44"; g.lineWidth = r * .09; g.beginPath(); g.arc(b.x, b.y, r, 0, 7); g.fill(); g.stroke();
+  label(g, "-3", b.x, b.y, r * .75, "#f77");
+}
+run({
+  title: "🎈 풍선 터뜨리기",
+  help: "손을 휘둘러 풍선을 터뜨리세요! (45초)<br>금색 +5 · 폭탄 -3 · 5개 연속이면 2배<br>마지막 10초는 풍선이 쏟아져요!",
+  start(p, now) { n = p; t0 = now; next = now; balls = []; bits = []; pops = []; score = Array(p).fill(0); combo = Array(p).fill(0); trail = Array.from({ length: p * 2 }, () => []); shake = 0; },
+  draw(g, W, H, slots, now, dt) {
+    const el = (now - t0) / 1000, lane = W / n, R = Math.min(lane, H) * .085, rush = el > TIME - RUSH;
+    if (el > TIME) return versus(score);
+    if (now > next) {
+      next = now + (rush ? 330 : 720 - el * 6);
+      // 2인 대결은 양쪽에 같은 풍선을 띄워 공평하게
+      const r = Math.random(), type = { bomb: r < .14, gold: r > .93 }, fx = Math.random(), hue = Math.random() * 360, k = type.gold ? .8 : .85 + Math.random() * .35;
+      const s = H * (.2 + Math.random() * .12 + el * .003) * (type.gold ? 1.4 : 1);
+      for (let i = 0; i < n; i++) balls.push({ i, ...type, hue, k, s, x0: i * lane + R * 1.4 + fx * (lane - R * 2.8), x: 0, y: H + R * 1.5, a: fx * 6 });
+    }
+    slots.forEach((p, i) => [[15, 19], [16, 20]].forEach(([w, f], h) => {
+      const q = trail[i * 2 + h];
+      while (q.length && now - q[0].t > 180) q.shift();
+      if (!p || p[w].v < .4) return;
+      const pt = { x: p[w].x + (p[f].x - p[w].x) * .8, y: p[w].y + (p[f].y - p[w].y) * .8, t: now }, z = q.at(-1);
+      if (!z || z.x !== pt.x || z.y !== pt.y) q.push(pt); else z.t = now;
+    }));
+    for (const b of balls) {
+      b.y -= b.s * dt; b.a += dt; b.x = b.x0 + Math.sin(b.a * 1.7) * R * .3;
+      const r = R * (b.bomb ? .85 : b.k * 1.2);
+      const hit = [0, 1].some(h => { const q = trail[b.i * 2 + h], z = q.at(-1); return z && near(b, q.at(-2) || z, z) < r; });
+      if (hit && b.y < H) {
+        b.dead = true; let d;
+        if (b.bomb) { d = -3; combo[b.i] = 0; shake = now + 350; beep([140, 80, 50], .12, "sawtooth", .3); navigator.vibrate?.(200); }
+        else { combo[b.i]++; d = (b.gold ? 5 : 1) * (combo[b.i] >= 5 ? 2 : 1); beep(b.gold ? [880, 1175, 1568] : 500 + Math.min(combo[b.i], 12) * 60, .07, "square", .1); navigator.vibrate?.(25); }
+        score[b.i] = Math.max(0, score[b.i] + d);
+        pops.push({ x: b.x, y: b.y, t: now, s: d > 0 ? "+" + d : "" + d, c: d > 0 ? "#fe5" : "#f66" });
+        for (let k = 0; k < 14; k++) { const a = k / 14 * 6.28 + Math.random(), v = R * (3 + Math.random() * 6); bits.push({ x: b.x, y: b.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: now, c: b.bomb ? (k % 2 ? "#f63" : "#555") : b.gold ? "#ffc400" : `hsl(${b.hue},90%,60%)` }); }
+      } else if (b.y < -R * 2.5) { b.dead = true; if (!b.bomb) combo[b.i] = 0; }
+    }
+    balls = balls.filter(b => !b.dead); pops = pops.filter(p => now - p.t < 700); bits = bits.filter(p => now - p.t < 500);
+    if (n === 2) { g.fillStyle = "#fff8"; g.fillRect(W / 2 - 2, 0, 4, H); }
+    g.save(); if (now < shake) g.translate((Math.random() - .5) * R * .5, (Math.random() - .5) * R * .5);
+    for (const b of balls) b.bomb ? bomb(g, b, R) : balloon(g, b, R);
+    for (const p of bits) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += R * 18 * dt; g.globalAlpha = 1 - (now - p.t) / 500; g.fillStyle = p.c; g.beginPath(); g.arc(p.x, p.y, R * .13, 0, 7); g.fill(); }
+    g.globalAlpha = 1; g.restore();
+    trail.forEach((q, i) => {
+      const z = q.at(-1); if (!z) return;
+      const c = i < 2 ? "#ffe94a" : "#5ce1ff"; g.strokeStyle = c; g.lineCap = "round";
+      for (let k = 1; k < q.length; k++) { g.globalAlpha = k / q.length * .7; g.lineWidth = R * .35 * k / q.length; g.beginPath(); g.moveTo(q[k - 1].x, q[k - 1].y); g.lineTo(q[k].x, q[k].y); g.stroke(); }
+      g.globalAlpha = 1; g.fillStyle = c; g.beginPath(); g.arc(z.x, z.y, R * .28, 0, 7); g.fill(); g.strokeStyle = "#fff"; g.lineWidth = R * .07; g.stroke();
+    });
+    for (const p of pops) label(g, p.s, p.x, p.y - (now - p.t) * H * .0002, R * .9, p.c);
+    const T = Math.min(W, H) * .075;
+    label(g, Math.ceil(TIME - el) + "초", W / 2, H * .07, T, rush ? "#f66" : "#fff");
+    if (rush && el < TIME - RUSH + 1.5) label(g, "풍선이 쏟아져요!", W / 2, H * .3, Math.min(T * 1.4, W * .09), "#fe5");
+    score.forEach((s, i) => { const x = n === 1 ? W * .15 : W * (i ? .87 : .13); label(g, s + "점", x, H * .07, T, "#fe5"); if (combo[i] >= 5) label(g, "2배! " + combo[i] + "연속", x, H * .16, T * .55, "#8f8"); });
+  }
 });
-function frame(now){
-  requestAnimationFrame(frame);
-  if(!lm||v.readyState<2)return;
-  const W=v.videoWidth,H=v.videoHeight;
-  if(c.width!==W||c.height!==H){c.width=W;c.height=H}
-  const dt=Math.min((now-prev)/1000,.05);prev=now;
-  if(v.currentTime!==lastT){
-    lastT=v.currentTime;
-    const r=lm.detectForVideo(v,now);
-    hands=r.landmarks.flatMap(p=>[[15,19],[16,20]].filter(([w])=>(p[w].visibility??1)>.5).map(([w,i])=>({x:(1-(p[w].x+p[i].x)/2)*W,y:(p[w].y+p[i].y)/2*H})));
-    fps=fps*.9+.1/Math.max(dt,.001);
-  }
-  g.save();g.translate(W,0);g.scale(-1,1);g.drawImage(v,0,0,W,H);g.restore();
-  const R=Math.min(W,H)*.075;
-  if(playing){
-    if(now>spawn){
-      spawn=now+650/players;
-      const side=players===2?(balls.n=(balls.n||0)+1)%2:0;
-      const bw=W/players;
-      balls.push({x:side*bw+R+Math.random()*(bw-2*R),y:H+R,s:H*(.22+Math.random()*.18),bomb:Math.random()<.15,hue:Math.random()*360});
-    }
-    for(const b of balls){
-      b.y-=b.s*dt;
-      if(hands.some(h=>Math.hypot(h.x-b.x,h.y-b.y)<R*1.25)){
-        const p=players===2&&b.x>W/2?1:0;
-        score[p]=Math.max(0,score[p]+(b.bomb?-3:1));b.dead=true;
-        navigator.vibrate?.(30);
-      }
-    }
-    const n=balls.n;balls=balls.filter(b=>!b.dead&&b.y>-R);balls.n=n;
-    if(now>end){
-      playing=false;menu.style.display='flex';
-      msg.textContent=players===1?`점수: ${score[0]}점`:`왼쪽 ${score[0]} : ${score[1]} 오른쪽 — ${score[0]===score[1]?'무승부':score[0]>score[1]?'왼쪽 승리!':'오른쪽 승리!'}`;
-    }
-  }
-  g.textAlign='center';g.textBaseline='middle';
-  for(const b of balls){
-    if(b.bomb){g.font=`${R*1.8}px sans-serif`;g.fillText('💣',b.x,b.y)}
-    else{g.fillStyle=`hsla(${b.hue},90%,60%,.9)`;g.beginPath();g.ellipse(b.x,b.y,R*.85,R,0,0,7);g.fill()}
-  }
-  g.fillStyle='#ffee00';for(const h of hands){g.beginPath();g.arc(h.x,h.y,R*.25,0,7);g.fill()}
-  g.font=`bold ${H*.05}px sans-serif`;g.fillStyle='#fff';g.strokeStyle='#000';g.lineWidth=5;
-  const text=(t,x,y)=>{g.strokeText(t,x,y);g.fillText(t,x,y)};
-  if(playing){
-    text(Math.ceil((end-now)/1000)+'초',W/2,H*.05);
-    text(score[0]+'점',W*.15,H*.05);
-    if(players===2){text(score[1]+'점',W*.85,H*.05);g.fillStyle='#fff8';g.fillRect(W/2-2,H*.1,4,H)}
-    g.fillStyle='#fff';
-  }
-  g.font=`${H*.025}px sans-serif`;text(`인식 ${Math.round(fps)}fps · 손 ${hands.length}`,W/2,H*.97);
-}
-requestAnimationFrame(frame);
 </script></body></html>
