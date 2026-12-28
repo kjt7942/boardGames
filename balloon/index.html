@@ -59,8 +59,8 @@ run({
       } else hit = hands.some(q => near(b, q.at(-2) || q.at(-1), q.at(-1)) < r);
       if (hit && b.y < H) {
         b.dead = true; let d;
-        if (b.bomb) { d = -3; combo[b.i] = 0; shake = now + 350; beep([140, 80, 50], .12, "sawtooth", .3); navigator.vibrate?.(200); }
-        else { combo[b.i]++; d = (b.gold ? 5 : 1) * (combo[b.i] >= 5 ? 2 : 1); beep(b.gold ? [880, 1175, 1568] : 500 + Math.min(combo[b.i], 12) * 60, .07, "square", .1); navigator.vibrate?.(25); }
+        if (b.bomb) { d = -3; combo[b.i] = 0; shake = now + 350; beep([140, 80, 50], .12, "sawtooth", .3); }
+        else { combo[b.i]++; d = (b.gold ? 5 : 1) * (combo[b.i] >= 5 ? 2 : 1); beep(b.gold ? [880, 1175, 1568] : 500 + Math.min(combo[b.i], 12) * 60, .07, "square", .1); }
         score[b.i] = Math.max(0, score[b.i] + d);
         pops.push({ x: b.x, y: b.y, t: now, s: d > 0 ? "+" + d : "" + d, c: d > 0 ? "#fe5" : "#f66" });
         for (let k = 0; k < 14; k++) { const a = k / 14 * 6.28 + Math.random(), v = R * (3 + Math.random() * 6); bits.push({ x: b.x, y: b.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: now, c: b.bomb ? (k % 2 ? "#f63" : "#555") : b.gold ? "#ffc400" : `hsl(${b.hue},90%,60%)` }); }

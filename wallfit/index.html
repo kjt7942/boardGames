@@ -100,7 +100,7 @@ run({
       if (!wall.result && left < -150) {          // 화면 지연을 감안해 도착 전후 0.5초 중 가장 잘 맞은 순간으로 채점
         wall.result = wall.holes.map((h, i) => { const s = h.best >= .95 ? 3 : h.best >= .8 ? 2 : h.best >= .7 ? 1 : 0; score[i] += s; return s; });
         wall.end = now; count++;
-        if (wall.result.some(Boolean)) beep([523, 784, 1047], .1); else { beep([150, 80], .2, "sawtooth"); navigator.vibrate?.(200); }
+        if (wall.result.some(Boolean)) beep([523, 784, 1047], .1); else { beep([150, 80], .2, "sawtooth"); }
       }
       if (!wall.result) {
         const k = .12 + .88 * Math.min(1, t) ** 2;

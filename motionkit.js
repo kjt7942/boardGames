@@ -1,6 +1,4 @@
 // 몸동작 게임 공용 모듈: 카메라 + 자세 인식(MediaPipe) + 메뉴/소리. 영상은 기기 안에서만 처리하고 전송하지 않는다.
-const CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
-const MODEL = k => `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_${k}/float16/1/pose_landmarker_${k}.task`;
 const CSS = `html,body{margin:0;height:100%;background:#111;color:#fff;font-family:sans-serif;overflow:hidden}
 canvas{width:100%;height:100%;object-fit:contain;display:block}
 #menu{position:fixed;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:#000b;text-align:center;padding:16px;box-sizing:border-box;overflow:auto}
@@ -14,11 +12,19 @@ export function smooth(old, p, dt, unit, base) {
   const k = hz => 1 / (1 + 1 / (2 * Math.PI * hz * dt));
   return p.map((q, i) => {
     const o = old?.[i]; if (!o) return { ...q, dx: 0, dy: 0 };
-    const sure = q.v < .5 ? .3 : 1, kd = k(1.5);       // 잘 안 보이는 관절은 덜 믿는다
+    const sure = q.v < .5 ? .7 : 1, kd = k(5);       // 잘 안 보이는 관절은 덜 믿는다
     const dx = o.dx + kd * ((q.x - o.x) / unit / dt - o.dx), dy = o.dy + kd * ((q.y - o.y) / unit / dt - o.dy);
-    const a = k((base + 9 * Math.max(0, Math.hypot(dx, dy) - .35)) * sure);
+    const a = k((base + 60 * Math.max(0, Math.hypot(dx, dy) - .15)) * sure);
     return { x: o.x + a * (q.x - o.x), y: o.y + a * (q.y - o.y), v: o.v + .5 * (q.v - o.v), dx, dy };
   });
+}
+
+// 인식 기록(시간순 [{t, people}])에서 시각 t의 관절 위치를 앞뒤 기록 사이로 계산한다. 사람마다 from = 직전 기록의 같은 사람
+export function poseAt(log, t) {
+  const i = log.findIndex(s => s.t >= t);
+  if (i < 0) return log.at(-1)?.people || [];
+  const b = log[i], a = log[i - 1], u = a ? Math.max(0, (t - a.t) / (b.t - a.t)) : 1;
+  return b.people.map(p => a && p.from ? p.map((q, k) => { const o = p.from[k]; return { ...q, x: o.x + (q.x - o.x) * u, y: o.y + (q.y - o.y) * u }; }) : p);
 }
 
 let ac;
@@ -49,39 +55,64 @@ export function run(game) {
 <div><a href="../">🏠 보드게임즈</a><a href="../balloon/">🎈 풍선</a><a href="../wallfit/">🧱 벽 통과</a><a href="../fruit/">🍎 과일</a></div></div>`;
   const $ = s => document.querySelector(s), c = $("canvas"), v = $("video"), g = c.getContext("2d");
   const menu = $("#menu"), msg = $("#msg"), quit = $("#quit");
-  let lm, busy = false, playing = false, players = 1, people = [], lastV = -1, lastDet = 0, stamp = 0, fps = 0, prev = 0, ready = 0, tick = 0;
+  let worker, loaded = false, pending = false, busy = false, playing = false, players = 1, people = [], lastV = -1, lastDet = 0, live = [], frames = [], log = [], pool = [], lag = 100, fps = 0, prev = 0, ready = 0, tick = 0;
 
-  const detect = () => lm.detectForVideo(v, stamp = Math.max(stamp + 1, performance.now())).landmarks;
+  // 인식은 posework.js(Worker)에 맡기고 답을 기다린다
+  const ask = (m, img) => new Promise((ok, no) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = ({ data }) => { port1.close(); data.err ? no(Error(data.err)) : ok(data.r); };
+    worker.postMessage({ ...m, img }, img ? [port2, img] : [port2]);
+  });
+  async function detect(now, W, H) {          // now = 이 장면이 찍힌 시각
+    pending = true;
+    try {
+      const found = await ask({}, await createImageBitmap(v));
+      if (v.videoWidth !== W) return;           // 기다리는 동안 화면이 회전했으면 버린다
+      people = track(found.map(p => p.map(q => ({ x: (1 - q.x) * W, y: q.y * H, v: q.visibility ?? 1 }))), W, H, (now - lastDet) / 1000);
+      fps = fps * .9 + 100 / Math.max(now - lastDet, 1); lastDet = now;
+      // 화면 지연 = 직전 장면이 찍힌 뒤 이번 결과가 나올 때까지. 그래야 두 결과 사이의 위치를 계산할 수 있다
+      if (log.length) { const need = Math.min(performance.now() - log.at(-1).t, 350); lag += (need - lag) * (need > lag ? .5 : .05); }
+      log.push({ t: now, people });
+    } catch (e) { console.error("자세 인식 실패", e); }
+    finally { pending = false; }
+  }
   // 같은 사람을 이어서 추적하며 보정
   function track(found, W, H, dt) {
     const c = p => ({ x: (p[11].x + p[12].x) / 2, y: (p[11].y + p[12].y) / 2 }), U = Math.min(W, H), rest = [...people];
     return found.map(p => {
       const a = c(p), d = rest.map(o => { const b = c(o); return Math.hypot(a.x - b.x, a.y - b.y); }), i = d.indexOf(Math.min(...d));
       const old = i >= 0 && d[i] < U * .35 && dt < .5 ? rest.splice(i, 1)[0] : null;
-      return smooth(old, p, Math.max(dt, .005), U, players === 1 ? 1.4 : 1);
+      const q = smooth(old, p, Math.max(dt, .005), U, players === 1 ? 1.4 : 1);
+      q.from = old;
+      return q;
     });
   }
+  const full = () => document.fullscreenElement || document.documentElement.requestFullscreen?.().catch(() => {});
+  c.onclick = full;      // 전체 화면이 풀렸으면 화면을 눌러 다시 켠다
+  const release = () => { v.srcObject?.getTracks().forEach(t => t.stop()); v.srcObject = null; };
+  // 화면을 벗어나면 카메라를 끈다: 안 그러면 뒤에 남은 탭이 카메라를 잡고 있어 다른 게임에서 켜지지 않는다
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden || !v.srcObject) return;
+    release(); if (playing) stop("화면을 벗어나서 멈췄어요. 다시 해볼까요?");
+  });
   async function setup() {
     if (!v.srcObject) {
       msg.textContent = "카메라 켜는 중…";
       if (!navigator.mediaDevices) throw Error("이 브라우저에서는 카메라를 쓸 수 없어요. Chrome으로 열어주세요.");
       v.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } } });
-      await v.play();
+      // 다른 탭이 카메라를 잡고 있으면 허가는 나도 영상이 안 들어온다
+      const slow = new Promise((_, no) => setTimeout(() => no(Error("카메라가 응답하지 않아요. 카메라를 쓰는 다른 탭이나 앱을 닫고 다시 눌러주세요.")), 8000));
+      try { await Promise.race([v.play(), slow]); } catch (e) { release(); throw e; }
     }
-    if (!lm) {
+    full();              // 카메라 권한 창이 전체 화면을 풀 수 있고 터치 한 번에 한 번만 켤 수 있어서, 카메라가 켜진 뒤에 요청한다
+    if (!loaded) {
       msg.textContent = "동작 인식 불러오는 중… (처음엔 조금 걸려요)";
-      const { FilesetResolver, PoseLandmarker } = await import(CDN + "/vision_bundle.mjs");
-      const files = await FilesetResolver.forVisionTasks(CDN + "/wasm");
-      const make = (kind, delegate) => PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: MODEL(kind), delegate }, runningMode: "VIDEO", numPoses: players });
-      const load = kind => make(kind, "GPU").catch(() => make(kind, "CPU"));
-      // 정확한 모델을 먼저 쓰고, 이 기기에서 느리면 가벼운 모델로 바꾼다
-      lm = await load("full");
-      msg.textContent = "기기 속도 확인 중…";
-      for (let i = 0; i < 3; i++) detect();
-      const t = performance.now(); for (let i = 0; i < 6; i++) detect();
-      if ((performance.now() - t) / 6 > 45) { lm.close(); lm = null; lm = await load("lite"); }
+      worker?.terminate(); worker = new Worker(new URL("posework.js", import.meta.url));
+      const broken = new Promise((_, no) => worker.onerror = () => no(Error("동작 인식을 불러오지 못했어요.")));
+      console.info("자세 인식:", await Promise.race([ask({ load: players }, await createImageBitmap(v)), broken]));
+      loaded = true;
     }
-    await lm.setOptions({ numPoses: players });   // 1명일 때만 엔진 자체 흔들림 보정이 켜진다
+    await ask({ players });   // 1명일 때만 엔진 자체 흔들림 보정이 켜진다
   }
   function stop(text) {
     playing = false; menu.style.display = "flex"; quit.style.display = "none"; msg.textContent = text;
@@ -91,8 +122,7 @@ export function run(game) {
     if (busy) return; busy = true;
     try {
       ac ??= new AudioContext(); ac.resume();
-      document.documentElement.requestFullscreen?.().catch(() => {});
-      players = +b.dataset.n; people = [];
+      players = +b.dataset.n; people = []; reset();
       await setup();
       navigator.wakeLock?.request("screen").catch(() => {});
       menu.style.display = "none"; quit.style.display = "block";
@@ -105,23 +135,36 @@ export function run(game) {
   // 참가자 배정: 1인은 가장 크게 잡힌 사람, 2인은 화면 왼쪽/오른쪽 절반
   function slots(W) {
     const size = p => Math.hypot(p[11].x - p[12].x, p[11].y - p[12].y);
-    const big = [...people].sort((a, b) => size(b) - size(a));
+    const big = [...live].sort((a, b) => size(b) - size(a));
     if (players === 1) return [big[0] || null];
     const left = p => (p[11].x + p[12].x) / 2 < W / 2;
     return [big.find(left) || null, big.find(p => !left(p)) || null];
   }
-  function frame(now) {
-    requestAnimationFrame(frame);
-    if (!lm || busy || v.readyState < 2) return;
-    const W = v.videoWidth, H = v.videoHeight, dt = Math.min((now - prev) / 1000, .05); prev = now;
-    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  function reset() { pool.push(...frames.map(f => f.c)); frames = []; log = []; }
+  // 카메라 장면을 잠깐 모아 두었다가, 그 장면의 관절 위치를 알게 되면 함께 보여준다(점이 손에 붙어 있게)
+  function show(now, W, H) {
     if (v.currentTime !== lastV) {
       lastV = v.currentTime;
-      people = track(detect().map(p => p.map(q => ({ x: (1 - q.x) * W, y: q.y * H, v: q.visibility ?? 1 }))), W, H, (now - lastDet) / 1000);
-      fps = fps * .9 + 100 / Math.max(now - lastDet, 1); lastDet = now;
+      const s = pool.pop() || document.createElement("canvas");
+      if (s.width !== W || s.height !== H) { s.width = W; s.height = H; }
+      s.getContext("2d").drawImage(v, 0, 0, W, H); frames.push({ t: now, c: s });
+      if (!pending) detect(now, W, H);
     }
-    g.save(); g.translate(W, 0); g.scale(-1, 1); g.drawImage(v, 0, 0, W, H); g.restore();
+    const last = log.at(-1)?.t ?? 0, T = now - last < 500 ? Math.min(now - lag, last) : now - lag;   // 인식이 끊기면 영상만이라도 계속
+    while (frames.length > 1 && (frames[1].t <= T || frames.length > 20)) pool.push(frames.shift().c);
+    if (!frames.length) return;
+    while (log.length > 1 && log[1].t < frames[0].t) { log.shift(); log[0].people.forEach(p => p.from = null); }   // 지난 기록은 버린다
+    live = poseAt(log, frames[0].t);
+    g.save(); g.translate(W, 0); g.scale(-1, 1); g.drawImage(frames[0].c, 0, 0, W, H); g.restore();
+  }
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (!loaded || busy || v.readyState < 2) return;
+    const W = v.videoWidth, H = v.videoHeight, dt = Math.min((now - prev) / 1000, .05); prev = now;
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; people = []; reset(); }
+    show(now, W, H);
     if (playing === "ready") {               // 모두 자리를 잡으면 3초 센 뒤 시작
+      if (document.fullscreenEnabled && !document.fullscreenElement) label(g, "화면을 누르면 전체 화면", W / 2, H * .88, Math.min(W, H) * .05, "#8cf");
       const s = slots(W), U = Math.min(W, H), ok = s.every(p => p && p[11].v > .5 && p[12].v > .5);
       if (players === 2) { g.fillStyle = "#fff8"; g.fillRect(W / 2 - 2, 0, 4, H); }
       if (!ok) {
@@ -139,7 +182,7 @@ export function run(game) {
       const end = game.draw(g, W, H, slots(W), now, dt);
       if (end) { beep([523, 659, 784, 1047], .14); stop(end); }
     }
-    label(g, `인식 ${Math.round(fps)}fps · ${people.length}명`, W / 2, H * .975, Math.min(W, H) * .028);
+    label(g, `인식 ${Math.round(fps)}fps · ${live.length}명`, W / 2, H * .975, Math.min(W, H) * .028);
   }
   requestAnimationFrame(frame);
 }

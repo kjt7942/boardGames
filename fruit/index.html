@@ -29,7 +29,7 @@ run({
       const b = basket[o.i], y0 = o.y; o.y += o.s * dt; o.a += dt;
       if (b && Math.abs(o.x - b.x) < b.w * .55 && y0 <= b.y + S * .3 && o.y >= b.y - S * .3) {
         o.dead = true; let d;
-        if (o.kind === "💣") { d = -3; combo[o.i] = 0; beep([160, 90], .15, "sawtooth"); navigator.vibrate?.(150); }
+        if (o.kind === "💣") { d = -3; combo[o.i] = 0; beep([160, 90], .15, "sawtooth"); }
         else { combo[o.i]++; d = (o.kind === "⭐" ? 5 : 1) * (combo[o.i] >= 5 ? 2 : 1); beep(o.kind === "⭐" ? [880, 1175, 1568] : 600 + Math.min(combo[o.i], 10) * 50, .07); }
         score[o.i] = Math.max(0, score[o.i] + d);
         pops.push({ x: b.x, y: b.y - S, t: now, s: d > 0 ? "+" + d : "" + d, c: d > 0 ? "#fe5" : "#f66" });
