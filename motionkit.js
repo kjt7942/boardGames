@@ -46,7 +46,7 @@ export function run(game) {
   document.body.innerHTML = `<canvas></canvas><video playsinline muted hidden></video><button id="quit" aria-label="그만하기">✕</button>
 <div id="menu"><h2>${game.title}</h2><div id="msg">${game.help}</div>
 <button data-n="1">1인</button><button data-n="2">2인 대결 (왼쪽 vs 오른쪽)</button>
-<div><a href="../balloon/">🎈 풍선</a><a href="../wallfit/">🧱 벽 통과</a><a href="../fruit/">🍎 과일</a></div></div>`;
+<div><a href="../">🏠 보드게임즈</a><a href="../balloon/">🎈 풍선</a><a href="../wallfit/">🧱 벽 통과</a><a href="../fruit/">🍎 과일</a></div></div>`;
   const $ = s => document.querySelector(s), c = $("canvas"), v = $("video"), g = c.getContext("2d");
   const menu = $("#menu"), msg = $("#msg"), quit = $("#quit");
   let lm, busy = false, playing = false, players = 1, people = [], lastV = -1, lastDet = 0, stamp = 0, fps = 0, prev = 0, ready = 0, tick = 0;
